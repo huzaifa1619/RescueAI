@@ -1,0 +1,47 @@
+# JavaScript
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+.eslintcache
+*.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+secrets/
+credentials/
+.aws/
+credentials.json
+service-account*.json
+*.pem
+*.key
+*.pfx
+
+# Local tooling and generated files
+*.log
+*.pid
+.cache/
+.verification/
+playwright-report/
+test-results/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
