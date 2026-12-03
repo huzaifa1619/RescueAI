@@ -1,6 +1,6 @@
 # RescueAI
 
-RescueAI is a university AI project for simulating disaster response. Its goal is to coordinate rescue agents as incidents evolve, prioritize victims using rule-based reasoning, allocate limited resources with constraint solving, and find routes on a changing city map. Module 00 provides the project structure, local startup, and a live system initialization screen.
+RescueAI is a university AI project for simulating disaster response. Its goal is to coordinate rescue agents as incidents evolve, prioritize victims using rule-based reasoning, allocate limited resources with constraint solving, and find routes on a changing city map. Module 00 provides the project structure, local startup, and a live system initialization screen. Module 01 adds the command center, a static city preview, and the navigation and presentation preferences.
 
 ## Stack
 
@@ -12,7 +12,7 @@ RescueAI is a university AI project for simulating disaster response. Its goal i
 
 | Path | Purpose |
 | --- | --- |
-| `frontend/src/` | React entry points, initialization page, status component, health hook, API client, and design tokens |
+| `frontend/src/` | React routes, command-center layouts and pages, initialization screen, static city viewport, API client, and design tokens |
 | `frontend/public/` | Public static assets |
 | `backend/app/` | FastAPI entry point, configuration, routes, models, and packages for planned AI and simulation features |
 | `backend/tests/` | FastAPI contract, documentation, and CORS tests |
@@ -44,7 +44,7 @@ In a separate terminal at the repository root:
 npm.cmd --prefix frontend run dev
 ```
 
-Open the [initialization screen](http://localhost:5173). It requests the backend health endpoint on load. If the backend is unavailable, the screen shows the failure and offers a retry.
+Open the [command center](http://localhost:5173). The header displays backend health and offers a retry. The Module 00 [initialization screen](http://localhost:5173/initialization) remains available at `/initialization`.
 
 The default API URL is `http://localhost:8000`. To use a different backend URL, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_API_BASE_URL`, and restart Vite. The backend allows the `localhost` and `127.0.0.1` frontend origins on port 5173. Set the PowerShell environment variable `$env:RESCUEAI_FRONTEND_ORIGINS` to a comma-separated list before starting Uvicorn if the frontend origin differs.
 
@@ -69,7 +69,7 @@ Push-Location backend
 Pop-Location
 ```
 
-To verify the connection through the UI, load the screen with both servers running. Stop the backend, select **Retry connection**, and confirm that the backend reads **Unavailable**. Restart the backend and select **Retry connection** again. The backend should read **Connected** and Module 00 should read **Ready**.
+To verify the connection from the command center, stop the backend and select **Retry backend connection** in the header. The status should read **Backend Offline**, and the Overview log should record the failed health check. Restart the backend and retry again. The status should read **Backend Online** and the log should record the connection. The Module 00 initialization screen provides the same check through its **Retry connection** button.
 
 ## Development roadmap
 
