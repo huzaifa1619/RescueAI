@@ -1,21 +1,30 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useBackendHealth } from '../hooks/useBackendHealth.js'
 import { useCity } from '../hooks/useCity.js'
 import { useInterfacePreferences } from '../hooks/useInterfacePreferences.js'
+import { useScenario } from '../hooks/useScenario.js'
 import { useSystemEvents } from '../hooks/useSystemEvents.js'
 import { MobileNavigation, Sidebar } from './Sidebar.jsx'
 import StatusBar from './StatusBar.jsx'
 import Topbar from './Topbar.jsx'
 import '../styles/command-center.css'
 import '../styles/city.css'
+import '../styles/scenario.css'
+import '../styles/event-log.css'
 
 export default function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [logOptions, setLogOptions] = useState({ category: '', followLatest: true })
   const connection = useBackendHealth()
   const city = useCity()
+  const simulation = useScenario()
   const interfaceSettings = useInterfacePreferences()
-  const events = useSystemEvents(connection.status, city.data)
+  const systemEvents = useSystemEvents(connection.status, city.data)
+  const events = useMemo(() => [
+    ...simulation.events.map((event) => ({ ...event, time: new Date(event.created_at), category: event.category ?? 'Environment' })),
+    ...systemEvents,
+  ].sort((a, b) => b.time - a.time), [simulation.events, systemEvents])
   const location = useLocation()
   const navigate = useNavigate()
   const { preferences, setPreference } = interfaceSettings
@@ -68,6 +77,7 @@ export default function AppLayout() {
           <a href="#command-workspace" className="skip-workspace">Skip to workspace</a>
           <Topbar
             connection={connection}
+            active={Boolean(simulation.scenario)}
             onFullscreen={enterFullscreen}
             drawerOpen={drawerOpen}
             onOpenDrawer={() => setDrawerOpen(true)}
@@ -78,11 +88,11 @@ export default function AppLayout() {
       )}
       <main id="command-workspace" className="command-workspace" tabIndex={-1}>
         <Outlet context={{
-          connection, city, interfaceSettings, events, fullscreen,
+          connection, city, simulation, interfaceSettings, events, logOptions, setLogOptions, fullscreen,
           toggleFullscreen: fullscreen ? exitFullscreen : enterFullscreen,
         }} />
       </main>
-      {!fullscreen && <StatusBar connection={connection} />}
+      {!fullscreen && <StatusBar connection={connection} active={Boolean(simulation.scenario)} />}
     </div>
   )
 }

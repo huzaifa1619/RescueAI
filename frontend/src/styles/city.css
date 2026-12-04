@@ -101,10 +101,6 @@
   font-size: clamp(0.9rem, 1.38vw, 1.32rem);
   white-space: nowrap;
 }
-.simulation-page .decision-log {
-  max-height: clamp(6.5rem, calc(100svh - 41.5rem), 11rem);
-}
-
 @media (min-width: 1001px) {
   .statistics-strip:not(.compact-stats) { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .interactive-map-legend ul { grid-template-columns: repeat(7, minmax(0, 1fr)); }

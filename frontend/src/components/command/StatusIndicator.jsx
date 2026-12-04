@@ -29,6 +29,8 @@ export function BackendStatus({ connection, retry = false, compact = false }) {
   )
 }
 
-export function SimulationStatus() {
-  return <span className="command-status standby"><Pause size={14} aria-hidden="true" /> Simulation: Standby</span>
+export function SimulationStatus({ active = false }) {
+  return <span className="command-status standby" data-state={active ? 'active' : undefined}>
+    <Pause size={14} aria-hidden="true" /> Simulation: {active ? 'Active' : 'Standby'}
+  </span>
 }

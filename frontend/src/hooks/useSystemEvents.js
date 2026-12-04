@@ -24,7 +24,7 @@ export function useSystemEvents(status, city) {
           severity: status === 'offline' ? 'warning' : 'success',
           message: connectionMessages[status],
         },
-        ...previous.slice(0, 29),
+        ...previous,
       ])
     })
     return () => cancelAnimationFrame(frame)
@@ -42,7 +42,7 @@ export function useSystemEvents(status, city) {
           severity: 'success',
           message: `${city.name} loaded · ${city.graph.nodes.length} intersections and ${city.graph.roads.length} roads.`,
         },
-        ...previous.slice(0, 29),
+        ...previous,
       ])
     })
     return () => cancelAnimationFrame(frame)

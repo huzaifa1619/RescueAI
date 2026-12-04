@@ -1,4 +1,4 @@
-import { Activity, Clock3, Flag, Layers3, List, Target, UsersRound } from 'lucide-react'
+import { Activity, Clock3, Flag, Layers3, Target, UsersRound } from 'lucide-react'
 import { statistics } from '../../content/commandCenter.js'
 import Panel from './Panel.jsx'
 
@@ -11,16 +11,19 @@ export function PageHeader({ title, children }) {
   )
 }
 
-export function StatisticsStrip({ city, compact = false }) {
-  const items = compact ? statistics.filter(({ tone }) => ['critical', 'cyan', 'vehicle'].includes(tone)) : statistics
+export function StatisticsStrip({ city, scenario, compact = false }) {
+  const compactTones = scenario ? ['critical', 'amber', 'vehicle'] : ['critical', 'cyan', 'vehicle']
+  const items = compact ? statistics.filter(({ tone }) => compactTones.includes(tone)) : statistics
   const capacity = city?.hospitals.reduce(({ available, total }, site) => ({
     available: available + site.available_capacity,
     total: total + site.total_capacity,
   }), { available: 0, total: 0 })
   const values = {
-    vehicle: city?.rescue_vehicles.filter((vehicle) => vehicle.status === 'standby').length,
-    amber: city?.graph.roads.filter((road) => road.blocked).length,
-    violet: capacity && `${capacity.available} / ${capacity.total}`,
+    blue: scenario?.victims.length,
+    critical: scenario?.victims.filter((victim) => victim.severity === 'critical').length,
+    vehicle: scenario?.available_vehicle_ids.length ?? city?.rescue_vehicles.filter((vehicle) => vehicle.status === 'standby').length,
+    amber: scenario?.blocked_road_ids.length ?? city?.graph.roads.filter((road) => road.blocked).length,
+    violet: capacity && `${scenario?.hospitals.reduce((sum, site) => sum + site.available_capacity, 0) ?? capacity.available} / ${capacity.total}`,
   }
 
   return (
@@ -42,14 +45,23 @@ const missionFields = [
   { label: 'Selected algorithm', value: 'Not configured', icon: Layers3 },
 ]
 
-export function MissionStatus() {
+export function MissionStatus({ scenario }) {
+  const fields = scenario ? [
+    { label: 'Current disaster', value: scenario.disaster, icon: Activity },
+    { label: 'Mission status', value: 'Disaster Active — Awaiting Rescue Planning', icon: Flag },
+    { label: 'Intensity', value: scenario.intensity, icon: Layers3 },
+    { label: 'Affected buildings', value: scenario.affected_buildings.length, icon: Layers3 },
+    { label: 'Waiting victims', value: scenario.victims.length, icon: UsersRound },
+    { label: 'Road network', icon: Activity, value: scenario.operational_graph.components.length === 1
+      ? 'Connected' : `${scenario.operational_graph.components.length} separate regions` },
+  ] : missionFields
   return (
     <Panel title="Mission Status" icon={Target} collapsible>
       <dl className="mission-list">
-        {missionFields.map(({ label, value, icon: Icon }) => (
+        {fields.map(({ label, value, icon: Icon }) => (
           <div key={label}>
             <dt><Icon size={15} aria-hidden="true" />{label}</dt>
-            <dd className={value === 'Standby' ? 'text-standby' : undefined}>{value}</dd>
+            <dd className={label === 'Mission status' ? 'mission-state-active' : 'capitalize'}>{value}</dd>
           </div>
         ))}
         <div className="mission-progress">
@@ -58,23 +70,6 @@ export function MissionStatus() {
           <progress aria-label="Rescue progress" value={0} max={100} />
         </div>
       </dl>
-    </Panel>
-  )
-}
-
-export function DecisionLog({ events }) {
-  return (
-    <Panel title="AI Decision Log" icon={List} collapsible>
-      <ul className="decision-log" aria-label="System events" role="log" aria-live="polite" tabIndex={0}>
-        {events.map(({ id, time, category, severity, message }) => (
-          <li key={id} data-severity={severity}>
-            <span className="event-dot" aria-hidden="true" />
-            <time dateTime={time.toISOString()}>{time.toLocaleTimeString(undefined, { hour12: false })}</time>
-            <span className="event-category" aria-label={`${category}, ${severity}`}>{category}</span>
-            <span className="event-message">{message}</span>
-          </li>
-        ))}
-      </ul>
     </Panel>
   )
 }

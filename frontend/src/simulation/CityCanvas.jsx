@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
-export default function CityCanvas({ city, roadNetwork, reducedMotion, controller, onHover, onSelect, onZoom, onReady }) {
+export default function CityCanvas({
+  city, roadNetwork, reducedMotion, controller, onHover, onSelect, onZoom, onReady, scenario, mode, onEdit,
+}) {
   const host = useRef(null)
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState('loading')
@@ -37,8 +39,10 @@ export default function CityCanvas({ city, roadNetwork, reducedMotion, controlle
   }, [city, controller, onHover, onReady, onSelect, onZoom, attempt])
 
   useEffect(() => {
-    if (status === 'ready') controller.current?.configure({ roadNetwork, reducedMotion })
-  }, [status, controller, roadNetwork, reducedMotion])
+    if (status === 'ready') controller.current?.configure({
+      roadNetwork, reducedMotion, currentScenario: scenario, mode, onEdit,
+    })
+  }, [status, controller, roadNetwork, reducedMotion, scenario, mode, onEdit])
 
   return (
     <>

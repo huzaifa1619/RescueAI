@@ -22,7 +22,7 @@ function LocalClock() {
   )
 }
 
-export default function Topbar({ connection, onFullscreen, drawerOpen, onOpenDrawer }) {
+export default function Topbar({ connection, onFullscreen, drawerOpen, onOpenDrawer, active }) {
   return (
     <header className="command-topbar">
       <button
@@ -45,7 +45,7 @@ export default function Topbar({ connection, onFullscreen, drawerOpen, onOpenDra
       </div>
       <div className="topbar-actions">
         <BackendStatus connection={connection} retry />
-        <SimulationStatus />
+        <SimulationStatus active={active} />
         <LocalClock />
         <button className="icon-button" type="button" aria-label="Fullscreen simulation" title="Fullscreen simulation" onClick={onFullscreen}>
           <Maximize size={19} aria-hidden="true" />

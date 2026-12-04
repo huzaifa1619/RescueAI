@@ -1,6 +1,7 @@
 import { Application, Container } from 'pixi.js'
 import { createCamera } from './cityCamera.js'
 import { drawCity } from './cityDrawing.js'
+import { unproject } from './cityGeometry.js'
 
 export async function createCityRenderer({
   host, city, onHover, onSelect, onZoom, signal,
@@ -48,10 +49,23 @@ export async function createCityRenderer({
   const options = { signal: listeners.signal }
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let reduceMotion = false
+  let scenario = null
+  let editMode = 'inspect'
+  let edit
+  let effectFrame = 0
+  let lastDraw = 0
+  let cameraPosition = { x: 0, y: 0 }
+  let showNetwork = false
 
   const camera = createCamera(scene.bounds, (view, x, y, fit) => {
     world.scale.set(view.scale)
+    cameraPosition = { x, y }
     world.position.set(x, y)
+    scene.cacheStatic(view.scale)
+    if (scenario) {
+      scene.effects.arrange(view.scale)
+      scene.highlight(active, hovered)
+    }
     scene.showIdentifiers(view.scale >= 1.8 && view.scale >= fit * 1.55)
     onZoom(Math.round(view.scale / fit * 100))
     app.render()
@@ -59,6 +73,47 @@ export async function createCityRenderer({
 
   function updateMotion() {
     camera.setReducedMotion(reduceMotion || motion.matches)
+    updateEffects()
+  }
+
+  function updateEffects() {
+    cancelAnimationFrame(effectFrame)
+    effectFrame = 0
+    lastDraw = 0
+    world.position.set(cameraPosition.x, cameraPosition.y)
+    const reduced = reduceMotion || motion.matches
+    const created = Date.parse(scenario?.created_at)
+    const age = () => Math.max(0, (Date.now() - created) / 1000)
+    if (!scenario) {
+      app.render()
+      return
+    }
+
+    scene.effects.frame(reduced ? 1.3 : performance.now() / 1000, reduced ? 4.3 : age())
+    app.render()
+    if (reduced || document.hidden || (scenario.disaster === 'earthquake' && age() >= 4.2)) return
+
+    const interval = 1000 / 25
+    function tick(now) {
+      const elapsed = age()
+      if (now - lastDraw >= interval) {
+        lastDraw = now - (now - lastDraw) % interval
+        if (scenario.disaster === 'earthquake') {
+          const strength = Math.max(0, 1 - elapsed / 0.55) * 2.65
+          world.position.set(cameraPosition.x + Math.sin(now * 0.073) * strength,
+            cameraPosition.y + Math.cos(now * 0.084) * strength * 0.52)
+        }
+        scene.effects.frame(now / 1000, elapsed)
+        app.render()
+      }
+      if (scenario.disaster !== 'earthquake' || elapsed < 4.2) effectFrame = requestAnimationFrame(tick)
+      else {
+        world.position.set(cameraPosition.x, cameraPosition.y)
+        scene.effects.frame(now / 1000, 4.3)
+        app.render()
+      }
+    }
+    effectFrame = requestAnimationFrame(tick)
   }
 
   function resize() {
@@ -84,19 +139,21 @@ export async function createCityRenderer({
   function hover(item) {
     if (hovered === item) return
     hovered = item
-    canvas.style.cursor = item ? 'pointer' : 'grab'
-    onHover(item ? { type: item.type, value: item.value } : null)
+    canvas.style.cursor = editMode === 'inspect' ? (item ? 'pointer' : 'grab') : 'crosshair'
+    onHover(scene.describe(item))
     paintSelection()
   }
 
   function pick(event) {
-    return scene.hit(camera.toWorld(local(event)), camera.scale)
+    const point = camera.toWorld(local(event))
+    if (editMode === 'victim') return null
+    return editMode === 'inspect' ? scene.hit(point, camera.scale) : scene.roadAt(point)
   }
 
   function select(item) {
     active = item
     paintSelection()
-    onSelect(item ? { type: item.type, value: item.value } : null)
+    onSelect(scene.describe(item))
   }
 
   canvas.addEventListener('wheel', (event) => {
@@ -131,9 +188,13 @@ export async function createCityRenderer({
 
   function release(event, cancelled = false) {
     if (drag?.id !== event.pointerId) return
-    if (!drag.moved && !cancelled) select(pick(event))
+    if (!drag.moved && !cancelled) {
+      if (editMode === 'inspect') select(pick(event))
+      else if (editMode === 'victim') edit({ location: unproject(camera.toWorld(local(event))) })
+      else edit({ road: pick(event)?.value.id })
+    }
     drag = null
-    canvas.style.cursor = hovered ? 'pointer' : 'grab'
+    canvas.style.cursor = editMode === 'inspect' ? (hovered ? 'pointer' : 'grab') : 'crosshair'
   }
 
   canvas.addEventListener('pointerup', releaseEvent => release(releaseEvent), options)
@@ -152,6 +213,7 @@ export async function createCityRenderer({
   }, options)
 
   motion.addEventListener('change', updateMotion, options)
+  document.addEventListener('visibilitychange', updateEffects, options)
   const observer = new ResizeObserver(resize)
   observer.observe(host)
   resize()
@@ -161,17 +223,38 @@ export async function createCityRenderer({
     zoomOut: () => camera.zoom(0.8),
     fit: () => camera.fit(),
     clear: () => select(null),
-    configure({ roadNetwork, reducedMotion }) {
+    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit }) {
+      edit = onEdit
+      if (editMode !== mode) {
+        editMode = mode
+        hover(null)
+        canvas.style.cursor = mode === 'inspect' ? 'grab' : 'crosshair'
+      }
+      const scenarioChanged = scenario !== currentScenario
+      const newIncident = scenario?.id !== currentScenario?.id
+      const motionChanged = reduceMotion !== reducedMotion
+      const networkChanged = showNetwork !== roadNetwork
+      if (scenarioChanged) {
+        scenario = currentScenario
+        scene.setScenario(scenario, camera.scale)
+        hover(null)
+        if (newIncident) select(null)
+        else if (active?.type === 'victim') select(scene.effects.findVictim(active.value.id) ?? null)
+        else if (active) select(active)
+      }
       reduceMotion = reducedMotion
-      updateMotion()
+      if (newIncident || motionChanged) updateMotion()
+      showNetwork = roadNetwork
       scene.showNetwork(roadNetwork)
       if (!roadNetwork && active?.type === 'node') select(null)
-      else app.render()
+      else if (scenarioChanged || networkChanged) app.render()
     },
     destroy() {
       camera.stop()
+      cancelAnimationFrame(effectFrame)
       observer.disconnect()
       listeners.abort()
+      scene.effects.destroy()
       destroy()
     },
   }

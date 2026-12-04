@@ -13,17 +13,17 @@ const legendItems = [
   { label: 'Rescue station', icon: ShieldPlus, tone: 'cyan' },
   { label: 'Rescue vehicle', icon: Ambulance, tone: 'blue' },
   { label: 'Park', icon: TreePine, tone: 'positive' },
-  { label: 'Victim', icon: UserRound, tone: 'blue', future: true },
-  { label: 'Disaster zone', icon: TriangleAlert, tone: 'critical', future: true },
-  { label: 'Blocked road', icon: TrafficCone, tone: 'amber', future: true },
+  { label: 'Victim', icon: UserRound, tone: 'critical' },
+  { label: 'Disaster zone', icon: TriangleAlert, tone: 'critical' },
+  { label: 'Blocked road', icon: TrafficCone, tone: 'amber' },
 ]
 
 const reservedControls = [
-  { label: 'Start simulation', icon: Play },
-  { label: 'Pause simulation', icon: Pause },
-  { label: 'Resume simulation', icon: SkipForward },
-  { label: 'Reset simulation', icon: RotateCcw },
-  { label: 'Simulation speed', icon: Gauge, text: '1×' },
+  { label: 'Start Rescue Mission', icon: Play },
+  { label: 'Pause Mission', icon: Pause },
+  { label: 'Resume Mission', icon: SkipForward },
+  { label: 'Reset Mission', icon: RotateCcw },
+  { label: 'Rescue speed', icon: Gauge, text: '1×' },
 ]
 
 const cameraControls = [
@@ -37,10 +37,10 @@ function MapLegend() {
     <div className="map-legend interactive-map-legend" aria-label="Map legend">
       <strong>Map legend</strong>
       <ul>
-        {legendItems.map(({ label, icon: Icon, tone, future }) => (
+        {legendItems.map(({ label, icon: Icon, tone }) => (
           <li key={label} data-tone={tone}>
             <Icon size={16} aria-hidden="true" />
-            <span>{label}{future && <small>Future</small>}</span>
+            <span>{label}</span>
           </li>
         ))}
       </ul>
@@ -84,20 +84,93 @@ function SimulationToolbar({ live, fullscreen, onFullscreen, ready, controller, 
   )
 }
 
-export default function SimulationViewport({ city, reducedMotion, live = false, fullscreen = false, onFullscreen }) {
+const editInstructions = {
+  block: 'Select a road to block it.',
+  reopen: 'Select a blocked road to reopen it.',
+  victim: 'Select a street or nearby sidewalk to place the victim.',
+}
+
+function EnvironmentTools({ mode, onMode, severity, onSeverity, busy }) {
+  return (
+    <div className="environment-tools" data-editing={mode !== 'inspect'} aria-label="Environment editing">
+      <label>
+        <span>Map mode</span>
+        <select value={mode} onChange={(event) => onMode(event.target.value)} disabled={busy}>
+          <option value="inspect">Inspect</option>
+          <option value="block">Block road</option>
+          <option value="reopen">Reopen road</option>
+          <option value="victim">Add victim</option>
+        </select>
+      </label>
+      {mode === 'victim' && (
+        <label>
+          <span>Injury severity</span>
+          <select value={severity} onChange={(event) => onSeverity(event.target.value)} disabled={busy}>
+            <option value="critical">Critical</option>
+            <option value="moderate">Moderate</option>
+            <option value="minor">Minor</option>
+          </select>
+        </label>
+      )}
+      {mode !== 'inspect' && (
+        <button className="command-button" type="button" onClick={() => onMode('inspect')}>Cancel edit</button>
+      )}
+    </div>
+  )
+}
+
+export default function SimulationViewport({
+  city, simulation, reducedMotion, live = false, fullscreen = false, onFullscreen, initialMode = 'inspect',
+}) {
   const controller = useRef(null)
   const [ready, setReady] = useState(false)
   const [zoom, setZoom] = useState(100)
   const [network, setNetwork] = useState(false)
   const [hovered, setHovered] = useState(null)
   const [selection, setSelection] = useState(null)
+  const [editing, setEditing] = useState(() => ({ mode: initialMode, scenarioId: simulation.scenario?.id }))
+  const [severity, setSeverity] = useState('moderate')
+  const [editFeedback, setEditFeedback] = useState(null)
+  const scenario = simulation.scenario
+  const mode = live && scenario && editing.scenarioId === scenario.id ? editing.mode : 'inspect'
+  const message = editFeedback?.scenarioId === scenario?.id ? editFeedback?.message : ''
   const label = <span className="preview-label">{city.data?.name ?? 'City environment'}</span>
+
+  function changeMode(nextMode) {
+    simulation.clearError()
+    setEditFeedback(null)
+    setEditing({ mode: nextMode, scenarioId: scenario?.id })
+    controller.current?.clear()
+  }
+
+  async function edit({ road, location }) {
+    if (!simulation.ready || simulation.busy || !scenario) return
+    setEditFeedback(null)
+    if (mode === 'victim') {
+      const result = await simulation.addVictim(location, severity)
+      if (result) setEditFeedback({ scenarioId: scenario.id, message: `Victim ${result.scenario.victims.at(-1).id} added.` })
+      return
+    }
+    if (!road) {
+      setEditFeedback({ scenarioId: scenario.id, message: 'Select the surface of a road.' })
+      return
+    }
+    const blocked = mode === 'block'
+    if (scenario.blocked_road_ids.includes(road) === blocked) {
+      setEditFeedback({ scenarioId: scenario.id, message: `Road ${road} is already ${blocked ? 'blocked' : 'open'}.` })
+      return
+    }
+    const result = await simulation.changeRoad(road, blocked)
+    if (result) setEditFeedback({ scenarioId: scenario.id, message: `Road ${road} ${blocked ? 'blocked' : 'reopened'}.` })
+  }
 
   return (
     <Panel title={live ? 'Simulation Viewport' : 'City Environment'} icon={MapPinned} action={label}
       className="simulation-viewport interactive-viewport">
       <SimulationToolbar live={live} fullscreen={fullscreen} onFullscreen={onFullscreen}
         ready={ready && city.status === 'ready'} controller={controller} network={network} onNetwork={setNetwork} zoom={zoom} />
+      {live && scenario && <EnvironmentTools mode={mode} onMode={changeMode}
+        severity={severity} onSeverity={setSeverity} busy={simulation.busy || !simulation.ready} />}
       <div className="city-frame">
         {city.status === 'loading' && <p className="city-map-state" role="status">Loading city data…</p>}
         {city.status === 'error' && (
@@ -107,9 +180,18 @@ export default function SimulationViewport({ city, reducedMotion, live = false, 
           </div>
         )}
         {city.data && <CityCanvas city={city.data} roadNetwork={network} reducedMotion={reducedMotion}
-          controller={controller} onHover={setHovered} onSelect={setSelection} onZoom={setZoom} onReady={setReady} />}
-        {city.data && hovered && !selection && <CityHover entity={hovered} />}
-        {city.data && selection && <CityInspection selection={selection} onClear={() => controller.current?.clear()} />}
+          controller={controller} onHover={setHovered} onSelect={setSelection} onZoom={setZoom} onReady={setReady}
+          scenario={scenario} mode={mode} onEdit={edit} />}
+        {city.data && hovered && !selection && mode === 'inspect' && <CityHover entity={hovered} />}
+        {city.data && selection && <CityInspection selection={selection} onClear={() => controller.current?.clear()}
+          onRemove={live ? simulation.removeVictim : undefined} busy={simulation.busy || !simulation.ready} />}
+        {city.data && (simulation.error || mode !== 'inspect') && (
+          <div className="map-edit-status" role={simulation.error ? 'alert' : 'status'}>
+            <span>{simulation.error || message || editInstructions[mode]}</span>
+            {simulation.error && <button className="command-button" type="button"
+              onClick={simulation.retry} disabled={simulation.busy}>Retry scenario status</button>}
+          </div>
+        )}
       </div>
       <MapLegend />
     </Panel>

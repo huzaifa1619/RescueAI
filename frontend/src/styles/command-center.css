@@ -322,7 +322,7 @@
 .overview-workspace { grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.45fr); }
 .simulation-workspace { grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); }
 
-.mission-rail { display: grid; gap: var(--command-gap); align-content: start; min-width: 0; }
+.mission-rail { display: flex; flex-direction: column; gap: var(--command-gap); min-width: 0; }
 .compact-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
 .compact-stats .stat-card { gap: 0.24rem; padding: 0.35rem; min-height: 3.2rem; }
 .compact-stats .stat-icon { width: 1.35rem; height: 1.55rem; background: transparent; }
@@ -387,35 +387,8 @@
 .mission-list progress::-webkit-progress-value { background: var(--command-accent); border-radius: 99rem; }
 .mission-list progress::-moz-progress-bar { background: var(--command-accent); border-radius: 99rem; }
 
-.decision-log { max-height: 12rem; overflow: auto; padding: 0.3rem 0.52rem; }
-.decision-log li {
-  --event-color: #70d9eb;
-  display: grid;
-  align-items: baseline;
-  grid-template-columns: auto auto auto minmax(0, 1fr);
-  gap: 0.4rem;
-  padding: 0.46rem 0.12rem;
-  font-size: 0.74rem;
-  color: #d1e1ed;
-}
-.decision-log li + li { border-top: 1px solid #22394b; }
-.decision-log li[data-severity="success"] { --event-color: #78e6a5; }
-.decision-log li[data-severity="warning"] { --event-color: #ffc081; }
-.event-dot { width: 0.42rem; height: 0.42rem; border-radius: 50%; background: var(--event-color); }
-.decision-log time { color: var(--command-muted); font-variant-numeric: tabular-nums; }
-.event-category {
-  padding: 0.05rem 0.29rem;
-  border: 1px solid color-mix(in srgb, var(--event-color), #132838 67%);
-  border-radius: 0.28rem;
-  color: var(--event-color);
-  font-size: 0.65rem;
-  line-height: 1.3;
-  font-weight: 640;
-}
-.event-message { overflow-wrap: anywhere; }
 .panel-note { padding: 0.6rem 0.72rem; color: var(--command-muted); font-size: 0.8rem; }
 .simulation-page .mission-list { --command-row: 1.9rem; }
-.simulation-page .decision-log li { padding-block: 0.35rem; }
 .simulation-page .panel-note { padding-block: 0.5rem; }
 
 .simulation-viewport {

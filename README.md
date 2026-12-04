@@ -54,6 +54,8 @@ The default API URL is `http://localhost:8000`. To use a different backend URL, 
 
 Open **Overview** or **Live Simulation**. Drag to pan, scroll over the map to zoom around the pointer, or use the zoom and reset buttons. Reset fits the whole city. The focused map also accepts arrow keys to pan, plus and minus to zoom, and 0 to fit. Select a building, landmark, vehicle, or road to inspect it. **Road Network** overlays the actual intersections and edges. Zoom in to see intersection IDs. Live Simulation includes fullscreen.
 
+Open **Disaster Control** to generate an earthquake, flood, or fire. Set the intensity, victim and closure counts, ambulance availability, and available hospital beds. Enter a seed to reproduce an incident. Live Simulation opens after generation. Use **Map mode** to block or reopen roads or place victims. In **Inspect** mode, click a victim to view or remove it. **Reset Environment** restores the base city. Restarting the backend clears the in-memory scenario.
+
 ## API endpoints
 
 | Method and path | Purpose |
@@ -65,6 +67,7 @@ Open **Overview** or **Live Simulation**. Drag to pan, scroll over the map to zo
 | [GET /api/city/hospitals](http://localhost:8000/api/city/hospitals) | Hospitals and bed capacity |
 | [GET /api/city/rescue-stations](http://localhost:8000/api/city/rescue-stations) | Rescue stations and access nodes |
 | [GET /api/city/rescue-vehicles](http://localhost:8000/api/city/rescue-vehicles) | Stationary vehicles, station assignments, and carrying capacities |
+| [GET /api/scenario](http://localhost:8000/api/scenario) | Current disaster, operational road graph, victims, and environment events |
 | [GET /docs](http://localhost:8000/docs) | Interactive Swagger documentation |
 | [GET /openapi.json](http://localhost:8000/openapi.json) | OpenAPI schema |
 

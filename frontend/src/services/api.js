@@ -1,18 +1,55 @@
 const configuredUrl = import.meta.env.VITE_API_BASE_URL?.trim()
 const apiBaseUrl = (configuredUrl || 'http://localhost:8000').replace(/\/+$/, '')
 
-async function getJson(path, signal) {
+class ApiResponseError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+
+export function needsScenarioRefresh(error) {
+  return error.name === 'ScenarioTransportError' || error.status === 404 || error.status === 409 || error.status >= 500
+}
+
+async function getJson(path, signal, method = 'GET', body, timeout = 5000) {
   const response = await fetch(`${apiBaseUrl}${path}`, {
+    method,
     cache: 'no-store',
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    headers: body ? { Accept: 'application/json', 'Content-Type': 'application/json' } : { Accept: 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
   })
 
   if (!response.ok) {
-    throw new Error(`API request to ${path} returned HTTP ${response.status}`)
+    const { detail } = await response.json().catch(() => ({}))
+    const message = typeof detail === 'string' ? detail : Array.isArray(detail)
+      ? detail.map((item) => `${item.loc.at(-1)}: ${item.msg}`).join(' · ')
+      : `API request to ${path} returned HTTP ${response.status}`
+    throw new ApiResponseError(message, response.status)
   }
 
   return response.json()
+}
+
+export async function requestScenario(path, method, body, signal) {
+  try {
+    const snapshot = await getJson(`/api/scenario${path}`, signal, method, body, 10000)
+    if (!Array.isArray(snapshot?.hospitals)) {
+      throw new ApiResponseError('FastAPI is using an older scenario response. Restart the backend to apply the Module 03 update.', 409)
+    }
+    return snapshot
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof SyntaxError || error.name === 'TimeoutError') {
+      const message = error.name === 'TimeoutError'
+        ? 'The scenario request timed out waiting for FastAPI.'
+        : 'The browser did not receive a usable response from FastAPI.'
+      const transport = new Error(message, { cause: error })
+      transport.name = 'ScenarioTransportError'
+      throw transport
+    }
+    throw error
+  }
 }
 
 export async function getBackendHealth(signal) {

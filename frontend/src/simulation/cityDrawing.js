@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js'
 import { along, footprint, inside, project, segmentDistance } from './cityGeometry.js'
 import { paintAmbulance } from './paintAmbulance.js'
+import { createDisasterVisuals } from './disasterVisuals.js'
 
 const palette = {
   residential: [0x73869b, 0x4a647d, 0x314756, 0x8e9d9f],
@@ -234,15 +235,21 @@ export function drawCity(world, city) {
   const terrain = new Graphics()
   const streets = new Graphics()
   const landscaping = new Graphics()
+  const base = new Container({ label: 'Static city ground' })
+  base.addChild(terrain, streets, landscaping)
   const shadows = new Graphics()
   const structures = new Container({ sortableChildren: true, label: 'Buildings and vehicles' })
   const network = new Container()
   const selection = new Graphics()
   const labels = new Container()
+  const hospitalStatusLabels = new Container({ label: 'Hospital status' })
+  labels.addChild(hospitalStatusLabels)
+  const hazardGround = new Container({ label: 'Water, hazard zones and obstructions' })
+  const victimMarkers = new Container({ label: 'Victims' })
   const disasterEffects = new Container({ label: 'Disaster effects' })
   const rescueRoutes = new Container({ label: 'Rescue routes' })
-  world.addChild(terrain, streets, landscaping, shadows, rescueRoutes, structures,
-    disasterEffects, network, selection, labels)
+  world.addChild(base, hazardGround, shadows, rescueRoutes, structures,
+    disasterEffects, network, selection, labels, victimMarkers)
 
   const nodes = new Map(city.graph.nodes.map((node) => [node.id, node]))
   const xs = city.graph.nodes.map(({ location }) => location.x)
@@ -289,6 +296,7 @@ export function drawCity(world, city) {
     ...city.hospitals.map((value) => [value.building_id, { type: 'hospital', value }]),
     ...city.rescue_stations.map((value) => [value.building_id, { type: 'station', value }]),
   ])
+  const impactSlots = new Map()
   const buildings = [...city.buildings].sort((a, b) =>
     (a.location.x + a.location.y + (a.width + a.depth) / 2) -
     (b.location.x + b.location.y + (b.width + b.depth) / 2)
@@ -300,9 +308,12 @@ export function drawCity(world, city) {
       tree(landscaping, { x: x - width / 2 - 1.2, y: y + depth / 2 - 2 }, index)
       if (index % 2 === 0) tree(landscaping, { x: x + width / 2 + 1.2, y: y - depth / 2 }, index + 1)
     }
-    const mesh = new Graphics({ label: building.id })
-    mesh.zIndex = x + y + (width + depth) / 2
-    structures.addChild(mesh)
+    const layer = new Container({ label: building.id, zIndex: x + y + (width + depth) / 2 })
+    const mesh = new Graphics()
+    const marks = new Graphics()
+    impactSlots.set(building.id, marks)
+    layer.addChild(mesh, marks)
+    structures.addChild(layer)
     const shapes = paintBuilding(mesh, building)
     return { ...shapes, ...(sites.get(building.id) ?? { type: 'building', value: building }) }
   })
@@ -328,12 +339,20 @@ export function drawCity(world, city) {
   const edges = new Graphics()
   const identifiers = new Container()
   const intersections = city.graph.nodes.map((value) => ({ type: 'node', value, anchor: project(value.location) }))
-  for (const { from, to, value } of roads) {
-    line(edges, from, to, value.kind === 'main' ? 0x7affe8 : 0x58c5ff,
-      value.kind === 'main' ? 1.8 : 1.3, value.kind === 'main' ? 0.93 : 0.74)
+  let blocked = new Set()
+  function redrawEdges() {
+    edges.clear()
+    for (const { from, to, value } of roads) {
+      const closed = blocked.has(value.id)
+      line(edges, from, to, closed ? 0xff6d67 : value.kind === 'main' ? 0x7affe8 : 0x58c5ff,
+        closed ? 2.35 : value.kind === 'main' ? 1.8 : 1.3, closed ? 1 : 0.77)
+    }
+    for (const { anchor: { x, y } } of intersections) {
+      edges.circle(x, y, 2.8).fill(0x102e42).stroke({ color: 0xa5f6f4, width: 1.2 })
+    }
   }
+  redrawEdges()
   for (const { value, anchor: { x, y } } of intersections) {
-    edges.circle(x, y, 2.8).fill(0x102e42).stroke({ color: 0xa5f6f4, width: 1.2 })
     const tag = centeredBox(x + 7.5, y - 4.7, 10.5, 7)
     if (!labelsReserved.some((other) => overlaps(tag, other))) {
       identifiers.addChild(textLabel(value.id, x + 7.5, y - 4.7, 0xe1fdfe, 5.9))
@@ -341,6 +360,14 @@ export function drawCity(world, city) {
   }
   network.addChild(edges, identifiers)
   network.visible = false
+  const effects = createDisasterVisuals({
+    terrain: hazardGround, damage: disasterEffects, markers: victimMarkers, city, roads, impactSlots,
+  })
+  let hospitalAvailability = new Map()
+  let available
+  let impacted = new Map()
+  let cached = false
+  let incidentId
 
   const points = [...ground, ...groundBase, ...labeled.filter(({ badge }) => badge).flatMap(({ badge: box }) => [
     { x: box.left, y: box.top }, { x: box.right, y: box.bottom },
@@ -354,6 +381,8 @@ export function drawCity(world, city) {
   }
 
   function hit(point, scale) {
+    const victim = effects.victimAt(point)
+    if (victim) return victim
     const padding = Math.min(5, 4 / scale)
     for (const item of labeled) {
       const { badge } = item
@@ -373,7 +402,32 @@ export function drawCity(world, city) {
       const item = buildings[index]
       if (item.faces.some((face) => inside(point, face))) return item
     }
+    return roadAt(point)
+  }
+
+  function roadAt(point) {
     return roads.find(({ surface }) => inside(point, surface)) ?? null
+  }
+
+  function describe(item) {
+    if (!item) return null
+    const { type, value } = item
+    if (type === 'road') return { type, value: { ...value, blocked: blocked.has(value.id) } }
+    if (type === 'hospital') {
+      const availability = hospitalAvailability.get(value.id)
+      return { type, value: { ...value, ...availability,
+        status: availability?.status ?? 'operational',
+        accepts_rescues: availability?.accepts_rescues ?? value.available_capacity > 0,
+        impact: impacted.get(value.building_id),
+      } }
+    }
+    if (type === 'station' || type === 'building') return { type, value: { ...value,
+      impact: impacted.get(value.building_id ?? value.id),
+    } }
+    if (type === 'vehicle' && available) {
+      return { type, value: { ...value, status: available.has(value.id) ? value.status : 'unavailable' } }
+    }
+    return { type, value }
   }
 
   function highlight(active, hovered) {
@@ -383,12 +437,44 @@ export function drawCity(world, city) {
       if (item.type === 'road') line(selection, item.from, item.to, color, width + 1.2)
       else if (item.roof || item.outline) {
         selection.poly((item.roof ?? item.outline).flatMap(({ x, y }) => [x, y]), true).stroke({ color, width })
-      } else selection.circle(item.anchor.x, item.anchor.y, 4.6).stroke({ color, width })
+      } else selection.circle(item.anchor.x, item.anchor.y, (item.radius ?? 3) + 1.6).stroke({ color, width })
     }
   }
 
   return {
-    bounds, hit, highlight,
+    bounds, hit, highlight, roadAt, describe, effects,
+    cacheStatic(scale) {
+      const useCache = scale <= 2.5
+      if (cached === useCache) return
+      cached = useCache
+      const options = cached ? { resolution: 2.5, antialias: true } : false
+      base.cacheAsTexture(options)
+      structures.cacheAsTexture(options)
+    },
+    setScenario(scenario, scale) {
+      const nextBlocked = new Set(scenario?.blocked_road_ids)
+      const topologyChanged = blocked.size !== nextBlocked.size || [...blocked].some((id) => !nextBlocked.has(id))
+      blocked = nextBlocked
+      hospitalAvailability = new Map(scenario?.hospitals.map((hospital) => [hospital.hospital_id, hospital]))
+      for (const label of hospitalStatusLabels.removeChildren()) label.destroy()
+      for (const item of signs) {
+        const { status } = hospitalAvailability.get(item.value.id) ?? {}
+        if (status !== 'closed' && status !== 'limited') continue
+        const location = item.badge
+          ? { x: item.badge.right + 5, y: (item.badge.top + item.badge.bottom) / 2 }
+          : { x: item.anchor.x + 10, y: item.anchor.y - 9 }
+        hospitalStatusLabels.addChild(textLabel(status === 'closed' ? '×' : '!',
+          location.x, location.y, status === 'closed' ? 0xff8688 : 0xffcb73, 9.5))
+      }
+      available = scenario ? new Set(scenario.available_vehicle_ids) : null
+      impacted = new Map(scenario?.affected_buildings.map(({ building_id, level }) => [building_id, level]))
+      if (topologyChanged) redrawEdges()
+      effects.set(scenario, scale)
+      if (incidentId !== scenario?.id) {
+        incidentId = scenario?.id
+        if (cached) structures.updateCacheTexture()
+      }
+    },
     showNetwork(visible) { network.visible = visible },
     showIdentifiers(visible) { identifiers.visible = visible },
   }

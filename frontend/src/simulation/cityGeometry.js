@@ -2,6 +2,11 @@ export function project({ x, y }, height = 0) {
   return { x: x - y, y: (x + y) * 0.54 - height }
 }
 
+export function unproject({ x, y }) {
+  const sum = y / 0.54
+  return { x: (sum + x) / 2, y: (sum - x) / 2 }
+}
+
 export function footprint(x, y, width, depth, height = 0) {
   return [
     project({ x, y }, height),
