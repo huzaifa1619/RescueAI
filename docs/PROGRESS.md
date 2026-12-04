@@ -39,3 +39,31 @@ The command center has six routes, a collapsible desktop sidebar with tooltips, 
 The city is a static preview and the event log records initialization and connectivity during the current session. Backend health runs on load and manual retry. Simulation, scenario generation, AI algorithms, team allocation, and analytics data are reserved for subsequent modules.
 
 The user manually tested and approved Module 01, including `start.bat`, and authorized publication of this checkpoint to `origin/main`.
+
+## Module 02 · Interactive City Environment & Graph Representation
+
+**COMPLETED — MANUALLY TESTED AND APPROVED**
+
+GitHub `main` matched the approved Module 01 checkpoint `49c814754697882caf873f62712011f76078790e` before Module 02 began. The working tree was clean at that checkpoint.
+
+Rescue City includes 64 intersections, 112 undirected roads, 44 buildings, 3 hospitals, 5 rescue stations, 5 standby vehicles, 3 parks, 2 plazas, and 12 parking areas. Hospital capacity starts at 116 available out of 116 total beds. All 112 roads start open.
+
+| Check | Result |
+| --- | --- |
+| Backend | All 12 Pytest tests passed, including the seven Module 00 regressions. Tests verified graph connectivity, unique IDs, references, positive and consistent costs, valid capacities, determinism, road and parking clearances, and all five city endpoints. |
+| Map and data | Chrome rendered one PixiJS canvas per map route. It verified API-derived dashboard statistics, a genuine city log entry, and inspection of buildings, hospitals, stations, vehicles, roads, and intersections. |
+| Camera and overlay | Wheel zoom, drag pan, zoom buttons, fit/reset, native fullscreen, and the aligned Road Network overlay passed. The desktop overlay shows junction IDs when zoomed in. |
+| Layout and lifecycle | Chrome checked 1920 × 1080, 1440 × 900, 1366 × 768, 768 px, and 320 px. The map occupied 74% of the Live Simulation workspace width at the three desktop sizes. Route changes detached the old canvas. Navigation, the mobile drawer, and saved reduced motion passed. |
+| Resilience and build | A real backend outage showed the city error state. Restart and retry restored the canvas and counts. Chrome reported no uncaught exceptions or `console.error` calls. Frontend lint and production build passed. |
+| Windows startup | The approved `start.bat` started both servers from outside the project, opened the command center after readiness, and reported occupied ports and a missing virtual environment. |
+| Visual review | Overview, Live Simulation, native fullscreen, zoom, the Road Network overlay, hospital inspection, and mobile layouts were captured and inspected. Screenshots are in the ignored `.verification/` directory. |
+
+The city is a deterministic standby environment. Vehicles are stationary, and the reserved disaster and mission controls are disabled. City data is fetched on load and on retry. Touch supports one-finger pan and use of the camera buttons.
+
+The user confirmed that Module 02 passed manual testing and visual inspection, including the refinements below, and explicitly approved the checkpoint for commit and push to GitHub `main`.
+
+### Module 02 manual-feedback refinements
+
+Ambulances now use heading-aware isometric geometry with wheels, windscreens, medical markings, and light bars. The ambulance body is 2.2 times as long as before. Roads are 10.8 m wide on secondary streets and 14 m wide on main streets, an increase of approximately 52–54%. The 64 intersections, 112 roads, graph coordinates, costs, and entity IDs are preserved. High-rise heights are 25% lower, building setbacks clear the carriageway and sidewalks, and smaller landmark labels avoid ambulance bodies. Hover shows an entity summary and selection opens the full inspector.
+
+All 12 backend tests, frontend lint, and the production build passed. Chrome verified hover and selection on all five ambulances, road inspection and overlay alignment, pan, zoom, camera reset, fullscreen, all five viewport sizes, route cleanup, and recovery from a backend outage. Default, zoomed, fullscreen, and graph-overlay captures were visually inspected. Updated images are under `.verification/module-02-refined-*.png`.

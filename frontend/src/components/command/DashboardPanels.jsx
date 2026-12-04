@@ -11,15 +11,24 @@ export function PageHeader({ title, children }) {
   )
 }
 
-export function StatisticsStrip({ compact = false }) {
-  const items = compact ? statistics.filter(({ tone }) => ['critical', 'positive', 'cyan'].includes(tone)) : statistics
+export function StatisticsStrip({ city, compact = false }) {
+  const items = compact ? statistics.filter(({ tone }) => ['critical', 'cyan', 'vehicle'].includes(tone)) : statistics
+  const capacity = city?.hospitals.reduce(({ available, total }, site) => ({
+    available: available + site.available_capacity,
+    total: total + site.total_capacity,
+  }), { available: 0, total: 0 })
+  const values = {
+    vehicle: city?.rescue_vehicles.filter((vehicle) => vehicle.status === 'standby').length,
+    amber: city?.graph.roads.filter((road) => road.blocked).length,
+    violet: capacity && `${capacity.available} / ${capacity.total}`,
+  }
 
   return (
     <dl className={`statistics-strip ${compact ? 'compact-stats' : ''}`} aria-label="Simulation statistics">
       {items.map(({ label, value, icon: Icon, tone }) => (
         <div className="stat-card" data-tone={tone} key={label}>
           <span className="stat-icon"><Icon size={24} strokeWidth={1.7} aria-hidden="true" /></span>
-          <div><dt>{label}</dt><dd>{value}</dd></div>
+          <div><dt>{label}</dt><dd>{values[tone] ?? value ?? '—'}</dd></div>
         </div>
       ))}
     </dl>
@@ -56,7 +65,7 @@ export function MissionStatus() {
 export function DecisionLog({ events }) {
   return (
     <Panel title="AI Decision Log" icon={List} collapsible>
-      <ul className="decision-log" aria-label="System events" role="log" aria-live="polite">
+      <ul className="decision-log" aria-label="System events" role="log" aria-live="polite" tabIndex={0}>
         {events.map(({ id, time, category, severity, message }) => (
           <li key={id} data-severity={severity}>
             <span className="event-dot" aria-hidden="true" />

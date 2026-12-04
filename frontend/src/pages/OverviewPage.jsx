@@ -3,14 +3,14 @@ import { DecisionLog, MissionStatus, PageHeader, StatisticsStrip } from '../comp
 import SimulationViewport from '../simulation/SimulationViewport.jsx'
 
 export default function OverviewPage() {
-  const { events } = useOutletContext()
+  const { events, city, interfaceSettings } = useOutletContext()
 
   return (
     <div className="command-page map-page overview-page">
       <PageHeader title="System Overview">System status, mission parameters, and operational activity.</PageHeader>
-      <StatisticsStrip />
+      <StatisticsStrip city={city.data} />
       <div className="map-workspace overview-workspace">
-        <SimulationViewport />
+        <SimulationViewport city={city} reducedMotion={interfaceSettings.preferences.reducedMotion} />
         <aside className="mission-rail" aria-label="Mission information">
           <MissionStatus />
           <DecisionLog events={events} />

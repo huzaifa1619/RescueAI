@@ -1,18 +1,18 @@
 # RescueAI
 
-RescueAI is a university AI project for simulating disaster response. Its goal is to coordinate rescue agents as incidents evolve, prioritize victims using rule-based reasoning, allocate limited resources with constraint solving, and find routes on a changing city map. Module 00 provides the project structure, local startup, and a live system initialization screen. Module 01 adds the command center, a static city preview, and the navigation and presentation preferences.
+RescueAI is a university AI project for simulating disaster response. Its goal is to coordinate rescue agents as incidents evolve, prioritize victims using rule-based reasoning, allocate limited resources with constraint solving, and find routes on a changing city map. Modules 00 and 01 provide local startup, backend health, and the command center. Module 02 adds an interactive PixiJS city and its NetworkX road graph.
 
 ## Stack
 
-- **Frontend** · JavaScript, React, Vite, Tailwind CSS, and React Router, with Lucide for icons. Framer Motion, PixiJS, and Recharts are installed for later modules.
-- **Backend** · Python, FastAPI, Uvicorn, and Pydantic. NetworkX and NumPy are installed for later modules. Pytest and HTTPX support API tests.
-- **Communication** · REST for Module 00. WebSocket support is planned for live simulation updates.
+- **Frontend** · JavaScript, React, Vite, Tailwind CSS, React Router, Lucide icons, and PixiJS for the city. Framer Motion and Recharts are available for later modules.
+- **Backend** · Python, FastAPI, Uvicorn, Pydantic, and NetworkX for the road graph. NumPy is available for later modules. Pytest and HTTPX support API tests.
+- **Communication** · REST for health and city data. WebSocket support is planned for live simulation updates.
 
 ## Directory structure
 
 | Path | Purpose |
 | --- | --- |
-| `frontend/src/` | React routes, command-center layouts and pages, initialization screen, static city viewport, API client, and design tokens |
+| `frontend/src/` | React routes, command-center layouts and pages, initialization screen, PixiJS city viewport, API client, and design tokens |
 | `frontend/public/` | Public static assets |
 | `backend/app/` | FastAPI entry point, configuration, routes, models, and packages for planned AI and simulation features |
 | `backend/tests/` | FastAPI contract, documentation, and CORS tests |
@@ -31,6 +31,8 @@ npm.cmd --prefix frontend ci
 
 ## Start locally
 
+Double-click `start.bat` to open the backend and frontend in separate terminals. The launcher opens the browser after both servers respond. The manual commands are below.
+
 In one PowerShell terminal:
 
 ```powershell
@@ -48,12 +50,21 @@ Open the [command center](http://localhost:5173). The header displays backend he
 
 The default API URL is `http://localhost:8000`. To use a different backend URL, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_API_BASE_URL`, and restart Vite. The backend allows the `localhost` and `127.0.0.1` frontend origins on port 5173. Set the PowerShell environment variable `$env:RESCUEAI_FRONTEND_ORIGINS` to a comma-separated list before starting Uvicorn if the frontend origin differs.
 
+## Explore Rescue City
+
+Open **Overview** or **Live Simulation**. Drag to pan, scroll over the map to zoom around the pointer, or use the zoom and reset buttons. Reset fits the whole city. The focused map also accepts arrow keys to pan, plus and minus to zoom, and 0 to fit. Select a building, landmark, vehicle, or road to inspect it. **Road Network** overlays the actual intersections and edges. Zoom in to see intersection IDs. Live Simulation includes fullscreen.
+
 ## API endpoints
 
 | Method and path | Purpose |
 | --- | --- |
 | [GET /](http://localhost:8000/) | Application service, version, and module |
 | [GET /api/health](http://localhost:8000/api/health) | Backend health and version information |
+| [GET /api/city](http://localhost:8000/api/city) | Rescue City, graph, buildings, open spaces, and operational entities |
+| [GET /api/city/graph](http://localhost:8000/api/city/graph) | Intersections, road references, lengths, costs, and accessibility |
+| [GET /api/city/hospitals](http://localhost:8000/api/city/hospitals) | Hospitals and bed capacity |
+| [GET /api/city/rescue-stations](http://localhost:8000/api/city/rescue-stations) | Rescue stations and access nodes |
+| [GET /api/city/rescue-vehicles](http://localhost:8000/api/city/rescue-vehicles) | Stationary vehicles, station assignments, and carrying capacities |
 | [GET /docs](http://localhost:8000/docs) | Interactive Swagger documentation |
 | [GET /openapi.json](http://localhost:8000/openapi.json) | OpenAPI schema |
 

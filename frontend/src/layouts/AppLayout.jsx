@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useBackendHealth } from '../hooks/useBackendHealth.js'
+import { useCity } from '../hooks/useCity.js'
 import { useInterfacePreferences } from '../hooks/useInterfacePreferences.js'
 import { useSystemEvents } from '../hooks/useSystemEvents.js'
 import { MobileNavigation, Sidebar } from './Sidebar.jsx'
 import StatusBar from './StatusBar.jsx'
 import Topbar from './Topbar.jsx'
 import '../styles/command-center.css'
+import '../styles/city.css'
 
 export default function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const connection = useBackendHealth()
+  const city = useCity()
   const interfaceSettings = useInterfacePreferences()
-  const events = useSystemEvents(connection.status)
+  const events = useSystemEvents(connection.status, city.data)
   const location = useLocation()
   const navigate = useNavigate()
   const { preferences, setPreference } = interfaceSettings
@@ -75,7 +78,7 @@ export default function AppLayout() {
       )}
       <main id="command-workspace" className="command-workspace" tabIndex={-1}>
         <Outlet context={{
-          connection, interfaceSettings, events, fullscreen,
+          connection, city, interfaceSettings, events, fullscreen,
           toggleFullscreen: fullscreen ? exitFullscreen : enterFullscreen,
         }} />
       </main>

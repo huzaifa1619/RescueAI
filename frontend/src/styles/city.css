@@ -1,0 +1,117 @@
+.city-canvas-host {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 55%, #1b3647, #132638);
+}
+
+.city-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.city-canvas:focus-visible { outline-offset: -3px; }
+
+.city-map-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 1rem;
+  color: #c8dfeb;
+  text-align: center;
+}
+
+.city-inspection {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  width: min(11.5rem, 53%);
+  padding: 0.36rem 0.46rem;
+  border: 1px solid #54839a;
+  border-radius: 0.42rem;
+  background: #0c2233f5;
+  color: #e0f1f7;
+  font-size: 0.7rem;
+  box-shadow: 0 4px 14px #050e18a0;
+}
+.city-inspection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+  color: #91dae7;
+  font-weight: 650;
+}
+.city-inspection-heading .icon-button { min-width: 1.45rem; min-height: 1.45rem; }
+.city-inspection strong { display: block; margin-bottom: 0.14rem; }
+.city-inspection dl > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 0.35rem;
+  padding: 0.12rem 0;
+}
+.city-inspection dt { color: #a8c3d2; }
+.city-inspection dd { text-align: right; font-variant-numeric: tabular-nums; max-width: 7rem; overflow-wrap: anywhere; }
+
+.city-hover {
+  position: absolute;
+  inset: 0.45rem auto auto 0.45rem;
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.28rem 0.46rem;
+  max-width: min(12rem, 72%);
+  border: 1px solid #385f73;
+  border-radius: 0.34rem;
+  background: #0c2233f5;
+  color: #a8c3d2;
+  font-size: 0.68rem;
+  pointer-events: none;
+}
+.city-hover strong { color: #d8edf6; }
+
+.camera-scale {
+  color: var(--command-muted);
+  font-size: 0.7rem;
+  min-width: 2rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.simulation-toolbar .network-toggle {
+  padding-inline: 0.45rem;
+  font-size: 0.73rem;
+  white-space: nowrap;
+}
+.network-toggle[aria-pressed="true"] {
+  border-color: #5ac7d9;
+  background: #145064;
+  color: #e0fbff;
+}
+.interactive-viewport .city-frame { min-height: clamp(20rem, 44vh, 38rem); }
+.command-center[data-fullscreen="true"] .interactive-viewport .city-frame { min-height: 0; }
+
+.command-center [data-tone="vehicle"] { --tone: #80c9eb; }
+.stat-card[data-tone="violet"] dd {
+  font-size: clamp(0.9rem, 1.38vw, 1.32rem);
+  white-space: nowrap;
+}
+.simulation-page .decision-log {
+  max-height: clamp(6.5rem, calc(100svh - 41.5rem), 11rem);
+}
+
+@media (min-width: 1001px) {
+  .statistics-strip:not(.compact-stats) { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .interactive-map-legend ul { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  .interactive-viewport .city-frame { min-height: max(14rem, 62vw); }
+  .command-center[data-fullscreen="true"] .interactive-viewport .city-frame { min-height: 0; }
+  .city-inspection { top: auto; bottom: 0.35rem; }
+}
