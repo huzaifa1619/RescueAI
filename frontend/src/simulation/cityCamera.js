@@ -66,6 +66,7 @@ export function createCamera(bounds, apply) {
       move({ ...view, scale: fitScale * zoom })
     },
     fit() { move({ ...midpoint, scale: fitScale }, true) },
+    focus(point) { move({ ...point, scale: Math.max(view.scale, fitScale * 1.8) }, true) },
     zoom(factor, position = { x: width / 2, y: height / 2 }, animate = true) {
       const scale = clamp(view.scale * factor, fitScale, fitScale * 4)
       if (scale === view.scale) return

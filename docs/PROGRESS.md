@@ -113,3 +113,57 @@ The approval check passed all 26 backend tests, the 360-scenario sweep, frontend
 - Victims remain waiting and ambulances remain stationary. Module 03 exposes road closures, connected components, and resource availability. AI prioritization, dispatch, routing, and bed occupancy changes are planned for later modules.
 - Hospital eligibility comes from the scenario snapshot. Fire-affected hospitals and hospitals with high earthquake or flood impact close with zero effective beds. Medium and low earthquake or flood impact leave 50% and 75% of configured beds, respectively, rounded down. Use `accepts_rescues` and `available_capacity` for allocation, and verify the hospital access node is reachable through the current open-road network. Reset restores all 116 base beds. See [the architecture notes](ARCHITECTURE.md#simulation-engine-responsibilities).
 - Rendering measurements used headless Chrome with SwiftShader. Physical GPU performance remains unmeasured.
+
+## Module 04 · Knowledge-Based Reasoning & Forward Chaining
+
+**COMPLETED — MANUALLY TESTED AND APPROVED**
+
+The project owner confirmed that all manual acceptance checks passed and authorized the commit and push. Final launcher verification passed on December 5, 2026.
+
+Implementation started from approved Module 03 checkpoint `e5ee709f63b0626e2b1147313c9cdb1c2eb28db4`. The backend uses 20 hand-authored rules to infer victim priorities, environmental and accessibility warnings, hospital eligibility, and ambulance dispatch candidacy. Conclusions retain their rule IDs and matched facts. The Analytics workspace exposes the knowledge base, observed and inferred working memory, chronological trace and actual step replay, and the interactive semantic network. The Live Simulation overlay adds priority rings alongside the original injury markers. The approved log receives a few summary events per run.
+
+The API identifies each result by scenario ID and revision. A road or victim edit invalidates the previous result. An edit that commits during an inference run prevents publication of obsolete conclusions and events. Repeating inference on the same revision reuses the result. Reset clears the current reasoning views and preserves the permanent rules.
+
+### Automated verification and evidence
+
+- All 45 Pytest tests passed, including 19 Module 04 tests and the 26 existing tests. Frontend lint and the production build passed.
+- A supplemental check ran inference on seeded earthquake, flood, and fire incidents, exercising all 20 declarative rules. Comparing authoritative snapshots before and after inference confirmed that the scenario revision, waiting victims, hospital beds, and vehicle availability were preserved. The only snapshot additions were AI Reasoning log events.
+- Headless Chrome verified rule and fact exploration, filtered evidence, step replay, graph navigation, queue sorting and filtering, victim and hospital reasoning, map focus and overlays, log filtering, revision invalidation, reset, outage and recovery, fullscreen, reduced motion, and a 320 px layout. It also confirmed that the observed view updates after a road edit before inference is rerun.
+- All five previous browser regression suites passed. They covered initialization and application navigation, the interactive city, disaster generation and editing, the approved event log, and recovery when a committed scenario response is lost.
+- The original `start.bat` passed from outside the workspace on ports 8000 and 5173. It opened separate server windows and the default browser after both HTTP readiness checks passed. Chrome rendered Rescue City and fetched health, city, scenario, and all 20 AI rules with HTTP 200 and the correct CORS origin. The occupied-port and missing-environment checks passed.
+- The alternate-port timeout reproduced when a second Vite dev command used the same project, configuration, and development mode. Vite rejected it before binding to free port 5176 because the project already had a dev server at port 5173. The original launcher passed with both default ports free.
+
+| High-intensity scenario | Observed facts | Inferred facts | Rule activations | Inference passes | Backend duration | Run click to visible queue |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earthquake, seed 712 | 912 | 123 | 125 | 2 | 55.3 ms | 157 ms |
+| Flood, seed 654 | 950 | 135 | 138 | 2 | 68.7 ms | 198 ms |
+| Fire, seed 981 | 881 | 109 | 112 | 2 | 74.3 ms | 217 ms |
+
+Each run used 30 victims and 20 road closures. In the approval browser suite, headless Chrome with SwiftShader recorded 32 redraws in 3.019 seconds at 1440 × 1000 with the fire scenario and AI overlay enabled at fit zoom, about 10.6 redraws per second. The mean measured JavaScript render-call time was 1.19 ms.
+
+The requested screenshots, mobile evidence, performance JSON, and a five-frame trace replay GIF are in the ignored `.verification/` directory with the `module-04-` prefix.
+
+### Files
+
+| Area | Added | Updated |
+| --- | --- | --- |
+| Backend | `app/ai/` subsystem, `app/api/reasoning.py`, `app/models/reasoning.py`, `tests/test_reasoning.py` | Application and settings, scenario response model, revisioned scenario store |
+| Frontend | `src/components/reasoning/` explorers and tables, `src/hooks/useReasoning.js`, `src/styles/reasoning.css` | Analytics and Live Simulation pages, root layout and status, scenario hook and API client, map viewport, renderer, camera, inspection, and overlay integration |
+| Documentation | — | README, architecture, progress, and roadmap |
+
+### Manual testing checklist
+
+- Generate a seeded disaster and open **AI Analytics**. Run inference, filter and sort the queue, inspect a victim's explanation, and check an ineligible hospital's effective bed count.
+- Open **Knowledge Base**, **Working Memory**, and **Inference Trace**. Compare R01 and R07 with their supporting facts. Use **Next Step**, **Run All**, and **Restart** to inspect the replay.
+- Open **Semantic Network**, select a victim or hospital, follow a relationship, and use pan, zoom, and reset.
+- Follow a victim to **Live Simulation** and toggle **AI Priority**. Compare the priority ring to the original injury marker. Open **Expand Log** and filter to **AI Reasoning**.
+- Edit a road or victim and confirm the old queue and overlay clear. Rerun inference, then reset the environment and verify that the permanent rules still appear.
+
+### Known limitations
+
+- The priority ladder is an educational policy for this simulation. Exposure uses scenario geometry. Isolated nodes raise warnings independently of medical urgency, and hospital eligibility uses effective beds independently of route validation.
+- Results, scenario data, and environment history are held in one backend process. The browser follows snapshot responses and revalidates an active scenario on reconnect. Cross-client live updates require a future transport.
+- Active results are advisory. Vehicle movement, assignments, route search, and bed reservation are future modules.
+- Browser rendering measurements use SwiftShader software rendering. Physical GPU performance remains unmeasured.
+
+See [the architecture notes](ARCHITECTURE.md#ai-engine-responsibilities) for supported predicates, rule definitions, the API, the worked inference example, and the resource-allocation handoff.

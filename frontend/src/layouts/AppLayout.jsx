@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useBackendHealth } from '../hooks/useBackendHealth.js'
 import { useCity } from '../hooks/useCity.js'
 import { useInterfacePreferences } from '../hooks/useInterfacePreferences.js'
+import { useReasoning } from '../hooks/useReasoning.js'
 import { useScenario } from '../hooks/useScenario.js'
 import { useSystemEvents } from '../hooks/useSystemEvents.js'
 import { MobileNavigation, Sidebar } from './Sidebar.jsx'
@@ -12,13 +13,16 @@ import '../styles/command-center.css'
 import '../styles/city.css'
 import '../styles/scenario.css'
 import '../styles/event-log.css'
+import '../styles/reasoning.css'
 
 export default function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [logOptions, setLogOptions] = useState({ category: '', followLatest: true })
+  const [priorityOverlay, setPriorityOverlay] = useState(false)
   const connection = useBackendHealth()
   const city = useCity()
   const simulation = useScenario()
+  const reasoning = useReasoning(simulation, connection.status)
   const interfaceSettings = useInterfacePreferences()
   const systemEvents = useSystemEvents(connection.status, city.data)
   const events = useMemo(() => [
@@ -89,6 +93,7 @@ export default function AppLayout() {
       <main id="command-workspace" className="command-workspace" tabIndex={-1}>
         <Outlet context={{
           connection, city, simulation, interfaceSettings, events, logOptions, setLogOptions, fullscreen,
+          reasoning, priorityOverlay, setPriorityOverlay,
           toggleFullscreen: fullscreen ? exitFullscreen : enterFullscreen,
         }} />
       </main>

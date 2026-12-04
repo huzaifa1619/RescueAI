@@ -20,7 +20,64 @@ The read-only city API serializes a shared immutable city snapshot. Scenario sta
 
 ## AI engine responsibilities
 
-The Python packages under `algorithms/` reserve separate locations for graph search, resource allocation with CSP and backtracking, and rule-based reasoning. These algorithms will consume simulation state and return decisions or candidate plans. The `agents/` package will manage rescue agents and coordinate replanning as conditions change.
+The symbolic reasoning subsystem lives in `app/ai`. `scenario_facts.py` translates the authoritative scenario, immutable city references, and operational road components into observed facts. `facts.py` defines predicates, ordered arguments, variable patterns, rules, and evidence. `knowledge_base.py` holds 20 permanent declarative rules. `working_memory.py` indexes unique facts by predicate and stores provenance. `inference_engine.py` matches and executes rules independently of the disaster model. `reasoning_service.py` owns scenario integration and the published results.
+
+### Facts and inference
+
+A fact is a predicate and an ordered tuple of symbols or numbers, such as `severity(VIC-01, critical)` or `available_beds(H01, 0)`. Rule terms beginning with `?` bind to observed or inferred values. A repeated variable must keep the same value across all conditions. Initial facts come from the current snapshot. Each inferred fact keeps its supporting facts, rule ID, and pass for every distinct derivation.
+
+| Facts | Predicates |
+| --- | --- |
+| Incident and hazard geometry | `is_a`, `disaster_type`, `disaster_intensity`, `position`, `zone_type`, `zone_intensity`, `zone_radius`, `part_of`, `inside_zone`, `on_flooded_road`, `road_hazard`, `damage_level`, `affected_by` |
+| Victims, roads, and regions | `severity`, `status`, `located_at`, `near_building`, `connects`, `road_status`, `node_region`, `main_region`, `isolated_region` |
+| Hospital and vehicle observations | `occupies`, `hospital_status`, `configured_beds`, `available_beds`, `hospital_accepts_rescues`, `has_available_beds`, `belongs_to`, `vehicle_capacity`, `vehicle_status` |
+| Inferred conclusions | `immediate_medical_need`, `urgent_medical_need`, `routine_medical_need`, `environmental_danger`, `priority_candidate`, `compounded_risk`, `hospital_ineligible`, `hospital_eligible`, `hospital_eligible_limited`, `dispatch_candidate`, `dispatch_unavailable`, `accessibility_warning` |
+
+Each pass matches the rules against the facts available at its start. It adds conclusions after matching, so those facts can satisfy conditions in the next pass. Rule IDs and fact order give stable trace ordering. Each distinct rule and support tuple fires at most once, even when rules form a cycle. When there are no new facts, inference has reached a fixed point. If reasoning reaches the pass limit before the fixed point, the service returns `limit_reached` with partial evidence and withholds final priorities and eligibility. Set `RESCUEAI_REASONING_MAX_PASSES` to override the default of 32. Every trace row includes actual bindings, matched facts, and whether the conclusion was newly added.
+
+### Worked example
+
+1. Working memory contains `severity(VIC-01, critical)` and `status(VIC-01, waiting)`.
+2. In pass 1, R01 binds `?victim` to `VIC-01` and infers `immediate_medical_need(VIC-01)` from those facts.
+3. In pass 2, R07 matches that conclusion and infers `priority_candidate(VIC-01, P1)`. When the same victim also has `environmental_danger(VIC-01)`, R10 derives P2 and R11 records compounded risk. The queue chooses P1 as the highest urgency and retains the supporting rules.
+
+The isolated Python test also derives `candidate(a)` in three passes, then verifies that a cyclic rule cannot add an already-observed fact. Analytics replays the backend executions and shows progressive working memory. A NetworkX multigraph separately represents semantic subjects, predicates, and objects. Its explorer starts with one victim and shows that entity's immediate relationships. Nodes can be followed from the graph or selected from a list. This graph is distinct from the weighted physical road network.
+
+### Policy and handoff
+
+| Rules | Outcomes |
+| --- | --- |
+| R01–R03 | Immediate, urgent, or routine medical need for waiting victims by severity |
+| R04–R06 | Danger inferred from fire zone membership, an affected flood corridor, or high-intensity earthquake zone membership |
+| R07–R11 | P1 for critical, P3 for moderate, P4 for minor, P2 for environmental danger, and a fact for compounded critical risk |
+| R12–R16 | Hospital exclusion for closure, zero beds, or refusal, plus eligibility for operational and limited hospitals that accept rescues and have beds |
+| R17–R18 | Ambulance dispatch candidacy follows scenario availability |
+| R19–R20 | Victim and hospital access warnings for nodes outside the main connected road component |
+
+The queue takes the highest applicable urgency. Ties favor danger, injury severity, then lexical victim ID. Accessibility is reported independently of medical urgency. Fire and earthquake membership use the actual ground position and zone radius. Flood exposure uses the actual mapped roads, with a three-metre margin beyond the carriageway. Components describe connectivity and do not establish a route from a particular origin. The illustrative priorities are for a simulated incident.
+
+| Decision | Meaning and source |
+| --- | --- |
+| Medical priority | The rule-derived urgency of a waiting victim. Hazard exposure can raise urgency. A disconnected access node carries a separate warning. |
+| Operational eligibility | A hospital can receive victims when it accepts rescues and has effective beds. An available ambulance is a dispatch candidate with a known carrying capacity. Both are candidate classifications. |
+| Route feasibility | Travel from a specific origin to a destination through the current open-road graph. Module 04 reports component-level isolation. Route validation and optimization belong to Module 06. |
+| Resource allocation | Selecting concrete victims, vehicles, and destinations subject to resource constraints. This is the responsibility of Module 05. Inference leaves the scenario, vehicle state, and bed counts intact. |
+
+Module 05 can consume the ranked victims, hospital eligibility with effective bed counts, and ambulance candidates with carrying capacity from `ReasoningResult`. Use a complete result carrying the same scenario ID and revision as the latest authoritative snapshot. `GET /api/city` supplies stable entity IDs and access nodes, and `GET /api/scenario` supplies current open-road IDs and connected components. Join these records by ID when checking resource constraints and reporting disconnected candidates. The reasoning engine uses the existing Python, Pydantic, and NetworkX stack.
+
+### Reasoning API and synchronization
+
+| Endpoint | Response |
+| --- | --- |
+| `POST /api/ai/reason` | Runs inference for the supplied `scenario_id` and `revision`, or returns that revision's existing result. |
+| `GET /api/ai/reasoning` | Current revision, status, and available result. |
+| `GET /api/ai/rules` | Permanent rule definitions, including during standby. |
+| `GET /api/ai/facts` | Observed facts and inferred facts with provenance for the current revision. |
+| `GET /api/ai/semantic-network` | Nodes and relations for the current reasoning result. |
+
+Generation, edits, and reset increment the scenario revision. Idempotent edits and AI event publication leave it unchanged. A scenario edit that commits during inference prevents publication of its obsolete result and log events. Cached inference is valid only for the exact revision. Map and Analytics hide obsolete results and ask for an explicit rerun. The observed view is rebuilt from the current snapshot before inference. Three summary events are normally published per completed run, with detailed evidence kept in Analytics. Reset clears the reasoning view, and the event history remains available for review within the same backend process.
+
+The Python packages under `algorithms/` remain available for future graph search and CSP work. The `agents/` package is reserved for future rescue agents and replanning.
 
 ## Simulation engine responsibilities
 

@@ -458,13 +458,14 @@ export function drawCity(world, city) {
       hospitalAvailability = new Map(scenario?.hospitals.map((hospital) => [hospital.hospital_id, hospital]))
       for (const label of hospitalStatusLabels.removeChildren()) label.destroy()
       for (const item of signs) {
-        const { status } = hospitalAvailability.get(item.value.id) ?? {}
-        if (status !== 'closed' && status !== 'limited') continue
+        const { status, accepts_rescues: accepts } = hospitalAvailability.get(item.value.id) ?? {}
+        const excluded = status === 'closed' || accepts === false
+        if (!excluded && status !== 'limited') continue
         const location = item.badge
           ? { x: item.badge.right + 5, y: (item.badge.top + item.badge.bottom) / 2 }
           : { x: item.anchor.x + 10, y: item.anchor.y - 9 }
-        hospitalStatusLabels.addChild(textLabel(status === 'closed' ? '×' : '!',
-          location.x, location.y, status === 'closed' ? 0xff8688 : 0xffcb73, 9.5))
+        hospitalStatusLabels.addChild(textLabel(excluded ? '×' : '!',
+          location.x, location.y, excluded ? 0xff8688 : 0xffcb73, 9.5))
       }
       available = scenario ? new Set(scenario.available_vehicle_ids) : null
       impacted = new Map(scenario?.affected_buildings.map(({ building_id, level }) => [building_id, level]))

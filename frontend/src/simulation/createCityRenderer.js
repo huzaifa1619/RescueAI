@@ -56,6 +56,7 @@ export async function createCityRenderer({
   let lastDraw = 0
   let cameraPosition = { x: 0, y: 0 }
   let showNetwork = false
+  let priorityMarkers = null
 
   const camera = createCamera(scene.bounds, (view, x, y, fit) => {
     world.scale.set(view.scale)
@@ -223,7 +224,14 @@ export async function createCityRenderer({
     zoomOut: () => camera.zoom(0.8),
     fit: () => camera.fit(),
     clear: () => select(null),
-    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit }) {
+    focusVictim(id) {
+      const item = scene.effects.findVictim(id)
+      if (item) {
+        select(item)
+        camera.focus(item.base)
+      }
+    },
+    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit, priorities }) {
       edit = onEdit
       if (editMode !== mode) {
         editMode = mode
@@ -234,6 +242,7 @@ export async function createCityRenderer({
       const newIncident = scenario?.id !== currentScenario?.id
       const motionChanged = reduceMotion !== reducedMotion
       const networkChanged = showNetwork !== roadNetwork
+      const priorityChanged = priorityMarkers !== priorities
       if (scenarioChanged) {
         scenario = currentScenario
         scene.setScenario(scenario, camera.scale)
@@ -242,12 +251,16 @@ export async function createCityRenderer({
         else if (active?.type === 'victim') select(scene.effects.findVictim(active.value.id) ?? null)
         else if (active) select(active)
       }
+      if (priorityChanged || scenarioChanged) {
+        priorityMarkers = priorities
+        scene.effects.setPriorities(priorities)
+      }
       reduceMotion = reducedMotion
       if (newIncident || motionChanged) updateMotion()
       showNetwork = roadNetwork
       scene.showNetwork(roadNetwork)
       if (!roadNetwork && active?.type === 'node') select(null)
-      else if (scenarioChanged || networkChanged) app.render()
+      else if (scenarioChanged || networkChanged || priorityChanged) app.render()
     },
     destroy() {
       camera.stop()

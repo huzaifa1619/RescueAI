@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { eligibilityNames, priorityNames } from '../components/reasoning/presentation.js'
 
 const labels = {
   building: 'Building', hospital: 'Hospital', station: 'Rescue station',
@@ -50,10 +51,10 @@ export function CityHover({ entity }) {
   )
 }
 
-export default function CityInspection({ selection, onClear, onRemove, busy }) {
+export default function CityInspection({ selection, onClear, onRemove, busy, reasoning }) {
   const { type, value } = selection
   return (
-    <aside className="city-inspection" aria-label="Selected entity">
+    <aside className="city-inspection" data-reasoning={Boolean(reasoning)} aria-label="Selected entity">
       <div className="city-inspection-heading">
         <span>{labels[type]} · {value.id}</span>
         <button type="button" className="icon-button" aria-label="Clear selection" onClick={onClear}>
@@ -66,6 +67,15 @@ export default function CityInspection({ selection, onClear, onRemove, busy }) {
           <div key={label}><dt>{label}</dt><dd>{detail}</dd></div>
         ))}
       </dl>
+      {reasoning && <div className="city-ai-explanation">
+        <strong data-priority={reasoning.priority}>{reasoning.priority
+          ? `AI Priority · ${reasoning.priority} ${priorityNames[reasoning.priority]}`
+          : `AI Eligibility · ${eligibilityNames[reasoning.eligibility]}`}</strong>
+        {reasoning.priority && <p>Environmental danger · {reasoning.environmental_danger ? 'Present' : 'None inferred'}</p>}
+        <p>{reasoning.explanation}</p>
+        {reasoning.accessibility_warning && <p>{reasoning.accessibility_warning}</p>}
+        <p>Rules · {reasoning.rule_ids.join(', ')}</p>
+      </div>}
       {type === 'victim' && onRemove && (
         <button className="command-button remove-victim" type="button" disabled={busy}
           onClick={() => onRemove(value.id)}>Remove victim</button>

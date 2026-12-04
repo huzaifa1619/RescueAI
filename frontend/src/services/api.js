@@ -70,3 +70,7 @@ export async function getCity(signal) {
   }
   return city
 }
+
+export function requestReasoning(path, signal, expected) {
+  return getJson(`/api/ai/${path}`, signal, expected ? 'POST' : 'GET', expected, 10000)
+}

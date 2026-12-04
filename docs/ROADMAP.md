@@ -6,7 +6,7 @@
 | 01 | Application Layout & Navigation | Six routes, a responsive shell, live backend status and events, a static isometric city, a map-first fullscreen workspace, and persisted interface preferences pass automated and manual verification. User approval precedes staging, commit, and push. |
 | 02 | Interactive City Environment | **Completed and manually approved.** The PixiJS city renders the authoritative connected NetworkX graph, supports pan, zoom, fit, and fullscreen, and exposes selectable roads and operational entities. |
 | 03 | Interactive Disaster Simulation & Dynamic Environment | **Completed and manually approved.** Earthquake, flood, and fire scenarios render from authoritative state with seeded generation, validated manual edits, operational connectivity and hospital availability, reset, and filterable event history. |
-| 04 | Knowledge-Based Reasoning Engine | Forward-chaining rules derive victim priorities from scenario facts and expose which rules supported each decision. |
+| 04 | Knowledge-Based Reasoning & Forward Chaining | **Completed and manually approved.** Forward chaining derives priorities and resource eligibility from revisioned scenario facts. The Analytics workspace exposes rules, working memory, semantic relationships, and replayable inference evidence. |
 | 05 | CSP Resource Allocation | Backtracking assigns eligible rescue resources within scenario constraints and reports infeasible assignments. |
 | 06 | Route Optimization | A*, BFS, and UCS produce valid routes for their respective objectives, handle unreachable targets, and account for changing roads. |
 | 07 | Intelligent Rescue Agents | Agents observe state, execute assignments, replan when conditions change, and record their decisions. |

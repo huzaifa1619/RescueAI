@@ -89,6 +89,7 @@ class EnvironmentEvent(CityModel):
 
 
 class ScenarioSnapshot(CityModel):
+    revision: int = Field(default=0, ge=0)
     scenario: Scenario | None = None
     events: tuple[EnvironmentEvent, ...] = ()
     hospitals: tuple[HospitalAvailability, ...]

@@ -65,10 +65,20 @@ class ScenarioStore:
 
     def publish(self, scenario: Scenario | None, *events: EnvironmentEvent) -> ScenarioSnapshot:
         self.snapshot = ScenarioSnapshot(
+            revision=self.snapshot.revision + 1,
             scenario=scenario, events=(*reversed(events), *self.snapshot.events),
             hospitals=scenario.hospitals if scenario else self.base_hospitals,
         )
         return self.snapshot
+
+    def record_reasoning(self, revision: int, events: tuple[EnvironmentEvent, ...]) -> bool:
+        with self.lock:
+            if self.snapshot.revision != revision or self.snapshot.scenario is None:
+                return False
+            self.snapshot = self.snapshot.model_copy(update={
+                "events": (*reversed(events), *self.snapshot.events),
+            })
+            return True
 
     def active(self) -> Scenario:
         if self.snapshot.scenario is None:
@@ -200,8 +210,9 @@ class ScenarioStore:
             )
 
     @staticmethod
-    def event(message, severity="info") -> EnvironmentEvent:
-        return EnvironmentEvent(id=uuid4().hex, created_at=datetime.now(UTC), message=message, severity=severity)
+    def event(message, severity="info", *, category="Environment", created_at=None) -> EnvironmentEvent:
+        return EnvironmentEvent(id=uuid4().hex, created_at=created_at or datetime.now(UTC),
+                                message=message, severity=severity, category=category)
 
     def reset(self) -> ScenarioSnapshot:
         with self.lock:

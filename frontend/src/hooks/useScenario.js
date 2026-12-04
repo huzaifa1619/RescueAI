@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { needsScenarioRefresh, requestScenario } from '../services/api.js'
 
-const empty = { scenario: null, events: [] }
+const empty = { scenario: null, events: [], revision: 0 }
 
 export function useScenario() {
   const [snapshot, setSnapshot] = useState(empty)
@@ -21,7 +21,8 @@ export function useScenario() {
     try {
       const result = await requestScenario(path, method, body, controller.signal)
       controller.signal.throwIfAborted()
-      setSnapshot(result)
+      setSnapshot((current) => Number.isInteger(result.revision) && current.revision === result.revision &&
+        current.scenario?.id === result.scenario?.id ? { ...result, scenario: current.scenario } : result)
       setReady(true)
       setError('')
       return result
@@ -67,8 +68,10 @@ export function useScenario() {
     }
   }, [run])
 
+  const refresh = useCallback(() => run('', 'GET', undefined, false), [run])
+
   return {
-    ...snapshot, ready, busy, error,
+    ...snapshot, ready, busy, error, refresh,
     retry: () => run(),
     generate: (config) => run('/generate', 'POST', config),
     reset: () => run('/reset', 'POST'),

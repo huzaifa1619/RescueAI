@@ -1,6 +1,6 @@
 # RescueAI
 
-RescueAI is a university AI project for simulating disaster response. Its goal is to coordinate rescue agents as incidents evolve, prioritize victims using rule-based reasoning, allocate limited resources with constraint solving, and find routes on a changing city map. Modules 00 and 01 provide local startup, backend health, and the command center. Module 02 adds an interactive PixiJS city and its NetworkX road graph.
+RescueAI is a university AI project for simulating disaster response. Its goal is to coordinate rescue agents as incidents evolve, prioritize victims using rule-based reasoning, allocate limited resources with constraint solving, and find routes on a changing city map. The current application includes an interactive PixiJS city, earthquake, flood, and fire scenarios, and explainable victim priorities and resource eligibility.
 
 ## Stack
 
@@ -55,6 +55,8 @@ The default API URL is `http://localhost:8000`. To use a different backend URL, 
 Open **Overview** or **Live Simulation**. Drag to pan, scroll over the map to zoom around the pointer, or use the zoom and reset buttons. Reset fits the whole city. The focused map also accepts arrow keys to pan, plus and minus to zoom, and 0 to fit. Select a building, landmark, vehicle, or road to inspect it. **Road Network** overlays the actual intersections and edges. Zoom in to see intersection IDs. Live Simulation includes fullscreen.
 
 Open **Disaster Control** to generate an earthquake, flood, or fire. Set the intensity, victim and closure counts, ambulance availability, and available hospital beds. Enter a seed to reproduce an incident. Live Simulation opens after generation. Use **Map mode** to block or reopen roads or place victims. In **Inspect** mode, click a victim to view or remove it. **Reset Environment** restores the base city. Restarting the backend clears the in-memory scenario.
+
+With a scenario active, open **AI Analytics** and select **Run Inference**. Inspect the priority queue, supporting facts, and rule trace, or choose **Step-by-Step Reasoning** to replay the trace. Select a victim to focus the city map and enable **AI Priority** in Live Simulation. [Reasoning API](docs/ARCHITECTURE.md#reasoning-api-and-synchronization)
 
 ## API endpoints
 

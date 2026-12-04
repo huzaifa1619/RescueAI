@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 export default function CityCanvas({
-  city, roadNetwork, reducedMotion, controller, onHover, onSelect, onZoom, onReady, scenario, mode, onEdit,
+  city, roadNetwork, reducedMotion, controller, onHover, onSelect, onZoom, onReady, scenario, mode, onEdit, priorities, focusId,
 }) {
   const host = useRef(null)
   const [attempt, setAttempt] = useState(0)
@@ -40,9 +40,13 @@ export default function CityCanvas({
 
   useEffect(() => {
     if (status === 'ready') controller.current?.configure({
-      roadNetwork, reducedMotion, currentScenario: scenario, mode, onEdit,
+      roadNetwork, reducedMotion, currentScenario: scenario, mode, onEdit, priorities,
     })
-  }, [status, controller, roadNetwork, reducedMotion, scenario, mode, onEdit])
+  }, [status, controller, roadNetwork, reducedMotion, scenario, mode, onEdit, priorities])
+
+  useEffect(() => {
+    if (status === 'ready' && focusId) controller.current?.focusVictim(focusId)
+  }, [status, controller, focusId])
 
   return (
     <>
