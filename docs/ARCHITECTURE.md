@@ -151,6 +151,21 @@ The first wave starts at the ambulances' road-access nodes. Later waves start at
 
 Each new proposal goes through the existing approval and routing controls. A proposal with no feasible assignments reports that the remaining waiting victims cannot currently be reached or accommodated.
 
+## Operational analytics dashboard
+
+Overview uses the read-only `GET /api/dashboard` endpoint. The dashboard service captures the current scenario, execution counters and history, and existing AI results under the services' locks. It holds the captured snapshot while deriving metrics and releases the locks before serializing the response. Overview refreshes when existing application events, scenario revisions, or agent state transitions change. Reading the dashboard runs no reasoning, allocation, routing, or comparisons.
+
+| Metric | Definition and source |
+| --- | --- |
+| Rescue success | Admitted victims divided by all incident victims. Standby and zero victims display 0%. |
+| Current waiting priorities | The inference result for the exact active revision. An older or incomplete result carries a status without current priority values. |
+| Fleet occupancy | Actual onboard passengers divided by the fleet's configured seats. Planned assignments count only in the CSP summary. |
+| Hospital capacity | Effective beds equal remaining beds plus actual admissions. The gap between configured and effective capacity represents unavailable beds after damage. |
+| Rescue timeline and waves | Execution records cumulative admissions at simulation ticks and writes one summary per completed wave. Running speed and deliberate paused steps advance simulated time. Time between waves and normal pause time do not. Wave history counts missions that entered a blocked state at least once. |
+| AI measurements | The latest recorded result for each technique has its scenario revision and freshness. Dispatch marks its planning results as used. The retained comparison uses fixed ordered stops and one graph snapshot per comparison run. |
+
+Scenario replacement and reset clear the displayed wave and admission history. Confirmed execution reset also clears the dashboard's earlier AI measurements for that incident. The dashboard retains only the latest measurement per technique and the latest comparison in memory. It uses the shared event history for recent activity.
+
 ## Simulation engine responsibilities
 
 The disaster service keeps one in-memory snapshot per FastAPI process. A lock serializes mutation and snapshot publication. Generation replaces the active scenario. Reset clears it, restoring the base city while retaining the environment event log during the same process. Restarting FastAPI clears both the incident and its event history. The snapshot includes explicit hospital and vehicle availability, building impacts, hazard zones, and blocked roads. The React layout shares that snapshot across map routes and the configuration form.

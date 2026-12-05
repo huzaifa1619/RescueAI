@@ -18,9 +18,9 @@ const tabs = ['Overview', 'Knowledge Base', 'Working Memory', 'Inference Trace',
 
 export default function AnalyticsPage() {
   const { reasoning, simulation, connection, allocation, routing, execution } = useOutletContext()
-  const { allocationSection, routeOptimization } = useLocation().state ?? {}
+  const { allocationSection, routeOptimization, agentAnalytics } = useLocation().state ?? {}
   const { result, pending, error, canRun, run } = reasoning
-  const [tab, setTab] = useState(routeOptimization ? routeTab : allocationSection ? allocationTab : 'Overview')
+  const [tab, setTab] = useState(agentAnalytics ? agentsTab : routeOptimization ? routeTab : allocationSection ? allocationTab : 'Overview')
   const reasoningTab = ![allocationTab, routeTab, agentsTab].includes(tab)
   const [mode, setMode] = useState('history')
   const [rules, setRules] = useState(null)

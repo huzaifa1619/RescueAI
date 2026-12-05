@@ -77,6 +77,7 @@ class RoutingService:
         self.lock = Lock()
         self.operation = Lock()
         self.plan: RoutePlan | None = None
+        self.latest_comparison: tuple[Comparison, str | None] | None = None
 
     @contextmanager
     def exclusive_operation(self):
@@ -167,8 +168,13 @@ class RoutingService:
                 missions = [trace_mission(graph, ordered, algorithm) for ordered in stops]
                 runs.append(ComparisonRun(algorithm=algorithm, metrics=summarize(missions, missions, before)))
             self.expected(spec)
-            return Comparison(scenario_id=spec.scenario_id, revision=spec.revision,
-                              allocation_id=spec.allocation_id, ordered_stops=stops, runs=tuple(runs))
+            result = Comparison(scenario_id=spec.scenario_id, revision=spec.revision,
+                                allocation_id=spec.allocation_id, ordered_stops=stops, runs=tuple(runs))
+            with self.lock, self.store.lock:
+                if self.store.snapshot.revision != spec.revision or self.store.allocation_plan_id != spec.allocation_id:
+                    raise ScenarioError("The scenario or accepted allocation changed while comparing routes.", 409)
+                self.latest_comparison = (result, plan.id if plan else None)
+            return result
 
     def update(self, spec: PlanRequest, *, accept: bool) -> RoutingState:
         with self.exclusive_operation():

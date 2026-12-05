@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.ai.reasoning_service import ReasoningService
 from app.api.allocation import router as allocation_router
 from app.api.city import router as city_router
+from app.api.dashboard import router as dashboard_router
 from app.api.execution import router as execution_router
 from app.api.reasoning import router as reasoning_router
 from app.api.routing import router as routing_router
@@ -15,6 +16,7 @@ from app.api.scenario import router as scenario_router
 from app.api.status import router
 from app.core.config import load_settings
 from app.services.allocation import AllocationService
+from app.services.dashboard import DashboardService
 from app.services.execution import TICK_SECONDS, ExecutionService
 from app.services.routing import RoutingService
 from app.services.scenario import ScenarioError, ScenarioStore
@@ -47,6 +49,10 @@ def create_app() -> FastAPI:
     application.state.execution = ExecutionService(
         application.state.scenarios, application.state.allocation, application.state.routing,
     )
+    application.state.dashboard = DashboardService(
+        application.state.scenarios, application.state.reasoning, application.state.allocation,
+        application.state.routing, application.state.execution,
+    )
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.frontend_origins,
@@ -60,6 +66,7 @@ def create_app() -> FastAPI:
     application.include_router(allocation_router)
     application.include_router(routing_router)
     application.include_router(execution_router)
+    application.include_router(dashboard_router)
     application.add_exception_handler(ScenarioError, scenario_error)
     return application
 

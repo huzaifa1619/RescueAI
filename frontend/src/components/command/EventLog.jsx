@@ -47,7 +47,7 @@ function EventEntries({ entries, category, followLatest, label }) {
   )
 }
 
-export default function EventLog({ events, options, setOptions }) {
+export default function EventLog({ events, options, setOptions, title = 'System & Environment Log', previewLimit }) {
   const dialog = useRef(null)
   const titleId = useId()
   const dialogId = useId()
@@ -75,8 +75,9 @@ export default function EventLog({ events, options, setOptions }) {
 
   return (
     <>
-      <Panel title="System & Environment Log" icon={List} collapsible action={expandButton} className="event-log-panel">
-        <EventEntries entries={entries} category={category} followLatest={followLatest} label="System events" />
+      <Panel title={title} icon={List} collapsible action={expandButton} className="event-log-panel">
+        <EventEntries entries={previewLimit == null ? entries : entries.slice(0, previewLimit)}
+          category={category} followLatest={followLatest} label="System events" />
       </Panel>
       <dialog ref={dialog} id={dialogId} className="event-history" aria-labelledby={titleId} onClose={syncClosed}>
         <div className="event-history-layout">

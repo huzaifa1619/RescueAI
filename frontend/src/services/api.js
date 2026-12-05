@@ -79,3 +79,7 @@ export function requestAllocation(action, signal, body) {
   const path = action ? `/api/ai/allocation/${action}` : '/api/ai/allocation'
   return getJson(path, signal, body ? 'POST' : 'GET', body, 30000)
 }
+
+export function getDashboard(signal) {
+  return getJson('/api/dashboard', signal)
+}

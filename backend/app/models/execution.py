@@ -29,6 +29,21 @@ class Transition(CityModel):
     reason: str
 
 
+class AdmissionPoint(CityModel):
+    simulation_seconds: float
+    admitted: int
+
+
+class WaveSummary(CityModel):
+    number: int
+    dispatched: int
+    assigned: int
+    admitted: int
+    completed: int
+    blocked: int
+    duration_seconds: float
+
+
 class AgentView(CityModel):
     id: str
     state: AgentStatus = "standby"

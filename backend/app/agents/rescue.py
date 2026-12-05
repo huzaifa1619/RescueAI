@@ -24,6 +24,7 @@ class AmbulanceAgent:
     transitions: deque[Transition] = field(default_factory=lambda: deque(maxlen=8))
     retry: tuple | None = None
     deferred_closure: str | None = None
+    was_blocked: bool = False
 
     @property
     def id(self):

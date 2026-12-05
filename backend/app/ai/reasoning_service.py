@@ -63,7 +63,7 @@ class ReasoningService:
             scenario_id = snapshot.scenario.id if snapshot.scenario else None
             result = self.result
             if result and (result.scenario_id, result.revision) != (scenario_id, snapshot.revision):
-                self.result = result = None
+                result = None
             return ReasoningState(scenario_id=scenario_id, revision=snapshot.revision, result=result,
                                   status=result.status if result else "required" if scenario_id else "no_scenario",
                                   observed=observed_facts(self.store.city, snapshot.scenario)

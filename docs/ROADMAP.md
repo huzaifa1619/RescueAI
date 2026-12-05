@@ -10,5 +10,5 @@
 | 05 | CSP Resource Allocation | **Completed and approved.** Bounded backtracking compares standard, MRV, and degree-guided search. A revision-checked single-wave proposal keeps priority, resource eligibility, and operational capacity distinct. |
 | 06 | Intelligent Route Optimization | **Completed and manually approved.** BFS, UCS, and A* plan missions from accepted allocations, compare identical stops, and draw current routes on the city map. Scenario and allocation changes invalidate obsolete routes. |
 | 07 | Intelligent Rescue Agents | **Completed and approved.** Ambulances execute accepted routes, protect onboard victims during road changes, admit against actual beds, and support subsequent rescue waves from their current locations. |
-| 08 | AI Analytics Dashboard | Live metrics and decision logs reflect simulation events and support scenario review. |
+| 08 | Analytics Dashboard | **Completed and manually approved.** Overview shows live rescue and resource metrics, recorded admissions and waves, and revision-labeled AI results and comparisons. |
 | 09 | Final Integration & Testing | End-to-end scenarios, error handling, and performance checks pass, and the project is ready for a reproducible demonstration. |

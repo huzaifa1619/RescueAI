@@ -4,7 +4,7 @@ from threading import Lock
 from app.agents.rescue import AmbulanceAgent
 from app.algorithms.search.routing import SearchGraph
 from app.models.allocation import SolveRequest
-from app.models.execution import AgentView, ExecutionState, Speed, StartRequest
+from app.models.execution import AdmissionPoint, AgentView, ExecutionState, Speed, StartRequest, WaveSummary
 from app.models.routing import Stop
 from app.services.allocation import AllocationService
 from app.services.routing import RoutingService, trace_mission
@@ -25,6 +25,7 @@ class ExecutionService:
         self.vehicles = {vehicle.id: vehicle for vehicle in store.city.rescue_vehicles}
         self.operator = Lock()
         self.speed: Speed = 1
+        self.analytics_reset_revision = 0
         self.clear()
 
     def clear(self):
@@ -33,6 +34,10 @@ class ExecutionService:
         self.agents: dict[str, AmbulanceAgent] = {}
         self.wave = 0
         self.cumulative_completed = 0
+        self.elapsed_ticks = 0
+        self.wave_start_tick = 0
+        self.wave_history: list[WaveSummary] = []
+        self.admission_timeline: list[AdmissionPoint] = []
         self.status = "idle"
         self.plan_id = None
         self.algorithm = "astar"
@@ -135,8 +140,10 @@ class ExecutionService:
         if self.baseline is None:
             self.baseline = scenario
             self.baseline_next_victim = self.store.next_victim
+            self.admission_timeline.append(AdmissionPoint(simulation_seconds=0, admitted=0))
         self.agents = agents
         self.wave += 1
+        self.wave_start_tick = self.elapsed_ticks
         self.status = "running"
         self.message = None
         self.plan_id = plan.id
@@ -194,7 +201,8 @@ class ExecutionService:
                 self.store.next_victim = self.baseline_next_victim
                 self.store.execution_active = False
                 self.clear()
-                self.store.publish(original, self.event("Rescue execution reset. Pre-execution resources restored.", "success"))
+                snapshot = self.store.publish(original, self.event("Rescue execution reset. Pre-execution resources restored.", "success"))
+                self.analytics_reset_revision = snapshot.revision
             return self.view()
 
     def next_wave(self):
@@ -225,10 +233,20 @@ class ExecutionService:
                 return self.view()
 
     def advance(self, seconds):
+        if self.status != "blocked":
+            self.elapsed_ticks += round(seconds / TICK_SECONDS)
         for agent in self.agents.values():
             if agent.state != "completed":
                 self.advance_agent(agent, seconds * MOVEMENT_RATE)
         if all(agent.state == "completed" for agent in self.agents.values()):
+            self.wave_history.append(WaveSummary(
+                number=self.wave, dispatched=len(self.agents),
+                assigned=sum(len(agent.mission.victim_ids) for agent in self.agents.values()),
+                admitted=sum(len(agent.admitted) for agent in self.agents.values()),
+                completed=sum(agent.state == "completed" for agent in self.agents.values()),
+                blocked=sum(agent.was_blocked for agent in self.agents.values()),
+                duration_seconds=(self.elapsed_ticks - self.wave_start_tick) / 10,
+            ))
             self.status = "completed"
             self.store.execution_active = False
             self.log(f"Rescue wave {self.wave} completed.", "success")
@@ -289,6 +307,7 @@ class ExecutionService:
                     agent.transition("picking_up", "Verify pickup", f"Reached {target.id} with {agent.capacity - len(agent.onboard)} seats free.")
 
     def block(self, agent, signature, reason):
+        agent.was_blocked = True
         if agent.state != "blocked" or agent.retry != signature:
             agent.transition("blocked", "Wait safely", reason)
             self.log(f"{agent.id} blocked at {agent.node}. {reason}", "warning")
@@ -351,6 +370,12 @@ class ExecutionService:
         agent.advance_leg()
         agent.transition("completed", "Admit victims", f"{count} victims admitted at {target}. Ambulance available here for the next wave.")
         self.cumulative_completed += 1
+        point = AdmissionPoint(simulation_seconds=self.elapsed_ticks / 10,
+                               admitted=sum(victim.status == "rescued" for victim in victims))
+        if self.admission_timeline[-1].simulation_seconds == point.simulation_seconds:
+            self.admission_timeline[-1] = point
+        else:
+            self.admission_timeline.append(point)
         self.store.publish(scenario.model_copy(update={
             "victims": victims, "hospitals": hospitals,
             "available_vehicle_ids": tuple(sorted((*scenario.available_vehicle_ids, agent.id))),
