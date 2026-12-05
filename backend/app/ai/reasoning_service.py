@@ -23,6 +23,8 @@ ISOLATION_WARNING = "Access node is disconnected from the main road component."
 def prioritize(memory: WorkingMemory, scenario: Scenario) -> tuple[VictimPriority, ...]:
     queue = []
     for victim in scenario.victims:
+        if victim.status != "waiting":
+            continue
         candidates = [value for value in PRIORITY_LABELS if fact("priority_candidate", victim.id, value) in memory]
         if not candidates:
             continue

@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useAllocation } from '../hooks/useAllocation.js'
 import { useBackendHealth } from '../hooks/useBackendHealth.js'
 import { useCity } from '../hooks/useCity.js'
+import { useExecution } from '../hooks/useExecution.js'
 import { useInterfacePreferences } from '../hooks/useInterfacePreferences.js'
 import { useReasoning } from '../hooks/useReasoning.js'
 import { useRouting } from '../hooks/useRouting.js'
@@ -27,10 +28,13 @@ export default function AppLayout() {
   const connection = useBackendHealth()
   const city = useCity()
   const simulation = useScenario()
+  const execution = useExecution(simulation, connection.status)
+  const planningSimulation = { ...simulation, busy: simulation.busy || execution.locked }
   const reasoningEvent = simulation.events.find(({ category }) => category === 'AI Reasoning')?.id
+  const allocationEvent = simulation.events.find(({ category }) => category === 'CSP Allocation')?.id
   const reasoning = useReasoning(simulation, connection.status, reasoningEvent)
-  const allocation = useAllocation(simulation, connection.status, reasoning.result?.status === 'complete')
-  const routing = useRouting(simulation, connection.status, allocation.state)
+  const allocation = useAllocation(planningSimulation, connection.status, reasoning.result?.status === 'complete', allocationEvent)
+  const routing = useRouting(planningSimulation, connection.status, allocation.state)
   const interfaceSettings = useInterfacePreferences()
   const systemEvents = useSystemEvents(connection.status, city.data)
   const events = useMemo(() => [
@@ -90,6 +94,7 @@ export default function AppLayout() {
           <Topbar
             connection={connection}
             active={Boolean(simulation.scenario)}
+            execution={execution.state}
             onFullscreen={enterFullscreen}
             drawerOpen={drawerOpen}
             onOpenDrawer={() => setDrawerOpen(true)}
@@ -102,11 +107,11 @@ export default function AppLayout() {
         <Outlet context={{
           connection, city, simulation, interfaceSettings, events, logOptions, setLogOptions, fullscreen,
           reasoning, priorityOverlay, setPriorityOverlay, allocation, allocationOverlay, setAllocationOverlay,
-          routing, routeOverlay, setRouteOverlay,
+          routing, routeOverlay, setRouteOverlay, execution,
           toggleFullscreen: fullscreen ? exitFullscreen : enterFullscreen,
         }} />
       </main>
-      {!fullscreen && <StatusBar connection={connection} active={Boolean(simulation.scenario)} />}
+      {!fullscreen && <StatusBar connection={connection} active={Boolean(simulation.scenario)} execution={execution.state} />}
     </div>
   )
 }

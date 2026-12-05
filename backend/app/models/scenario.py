@@ -30,7 +30,9 @@ class Victim(VictimPlacement):
     road_node: str
     building_id: str | None = None
     zone_id: str | None = None
-    status: Literal["waiting"] = "waiting"
+    status: Literal["waiting", "onboard", "transporting", "rescued"] = "waiting"
+    ambulance_id: str | None = None
+    hospital_id: str | None = None
     created_at: datetime
 
 
@@ -78,6 +80,7 @@ class Scenario(CityModel):
     available_vehicle_ids: tuple[str, ...]
     hospitals: tuple[HospitalAvailability, ...]
     operational_graph: OperationalGraph
+    vehicle_road_nodes: dict[str, str] = Field(default_factory=dict)
 
 
 class EnvironmentEvent(CityModel):

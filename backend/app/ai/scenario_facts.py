@@ -72,7 +72,8 @@ def observed_facts(city: City, scenario: Scenario) -> tuple[Fact, ...]:
     for vehicle in city.rescue_vehicles:
         facts.extend((
             fact("is_a", vehicle.id, "Ambulance"), fact("belongs_to", vehicle.id, vehicle.station_id),
-            fact("located_at", vehicle.id, vehicle.road_node), fact("vehicle_capacity", vehicle.id, vehicle.capacity),
+            fact("located_at", vehicle.id, scenario.vehicle_road_nodes.get(vehicle.id, vehicle.road_node)),
+            fact("vehicle_capacity", vehicle.id, vehicle.capacity),
             fact("vehicle_status", vehicle.id, "available" if vehicle.id in available else "unavailable"),
         ))
     for hospital in city.hospitals:

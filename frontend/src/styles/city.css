@@ -118,6 +118,13 @@
   color: #e2fcff;
 }
 .route-map-key label { display: flex; align-items: center; gap: 0.32rem; }
+.rescue-speed select { background: #12283a; color: #e2fcff; border: 0; font: inherit; }
+@media (min-width: 761px) {
+  .command-center[data-fullscreen="false"] .simulation-page[data-executed="true"] .simulation-workspace { align-items: start; }
+  .command-center[data-fullscreen="false"] .simulation-page[data-executed="true"] .city-frame {
+    min-height: clamp(23rem, 52vh, 44rem);
+  }
+}
 .route-map-key select {
   padding: 0.18rem 0.25rem;
   border: 1px solid #385f73;

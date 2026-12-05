@@ -30,7 +30,7 @@ function NumberField({ name, label, min, max, value, onChange, optional }) {
 }
 
 export default function DisasterControlPage() {
-  const { city, simulation } = useOutletContext()
+  const { city, simulation, execution } = useOutletContext()
   const navigate = useNavigate()
   const [config, setConfig] = useState(defaults)
   const [capacity, setCapacity] = useState({})
@@ -69,7 +69,7 @@ export default function DisasterControlPage() {
       )}
       <form onSubmit={submit} className="feature-grid">
         <Panel title="Scenario Configuration" icon={Settings2}>
-          <fieldset className="scenario-fields" disabled={simulation.busy}>
+          <fieldset className="scenario-fields" disabled={simulation.busy || execution.locked}>
             <legend>Disaster type</legend>
             <div className="disaster-options">
               {types.map(({ value, name, icon: Icon }) => (
@@ -119,14 +119,15 @@ export default function DisasterControlPage() {
               <Link className="command-button" to="/simulation" state={{ edit: 'block' }}>
                 <TrafficCone size={17} aria-hidden="true" /> Block a road
               </Link>
-              <Link className="command-button" to="/simulation" state={{ edit: 'victim' }}>
+              {!execution.locked && <Link className="command-button" to="/simulation" state={{ edit: 'victim' }}>
                 <Pin size={17} aria-hidden="true" /> Place a victim
-              </Link>
+              </Link>}
             </>}
-            <button className="command-button" type="button" disabled={!simulation.ready || !simulation.scenario || simulation.busy}
+            <button className="command-button" type="button" disabled={!simulation.ready || !simulation.scenario || simulation.busy || execution.locked}
               onClick={() => { if (window.confirm('Reset Rescue City and remove the active disaster?')) simulation.reset() }}>
               Reset Environment
             </button>
+            {execution.locked && <p className="panel-note">Reset rescue execution in Live Simulation before editing victims or replacing the disaster.</p>}
           </div>
         </Panel>
       </form>

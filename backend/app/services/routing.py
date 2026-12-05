@@ -100,6 +100,7 @@ class RoutingService:
                             allocation_id=accepted.id if accepted else None, status=status, plan=current)
 
     def expected(self, spec: RoutingRequest):
+        self.store.ensure_planning()
         snapshot = self.store.read()
         if snapshot.scenario is None or (snapshot.scenario.id, snapshot.revision) != (spec.scenario_id, spec.revision):
             raise ScenarioError("The scenario changed. Use the current scenario and accepted allocation.", 409)

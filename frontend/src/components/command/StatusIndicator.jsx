@@ -1,4 +1,4 @@
-import { Pause, RefreshCw } from 'lucide-react'
+import { CircleCheck, Pause, Play, RefreshCw } from 'lucide-react'
 import { backendLabels } from '../../content/commandCenter.js'
 
 export function BackendStatus({ connection, retry = false, compact = false }) {
@@ -29,8 +29,15 @@ export function BackendStatus({ connection, retry = false, compact = false }) {
   )
 }
 
-export function SimulationStatus({ active = false }) {
-  return <span className="command-status standby" data-state={active ? 'active' : undefined}>
-    <Pause size={14} aria-hidden="true" /> Simulation: {active ? 'Active' : 'Standby'}
+export function SimulationStatus({ active = false, execution }) {
+  const statuses = {
+    running: ['Running', 'running', Play], paused: ['Paused', 'active', Pause],
+    blocked: ['Awaiting replanning', 'active', Pause], completed: ['Wave completed', 'completed', CircleCheck],
+  }
+  const [label, tone, Icon] = execution?.total > 0 && execution.rescued === execution.total
+    ? ['Completed', 'completed', CircleCheck]
+    : statuses[execution?.status] ?? (active ? ['Active', 'active', Pause] : ['Standby', undefined, Pause])
+  return <span className="command-status standby" data-state={tone} role="status">
+    <Icon size={14} aria-hidden="true" /> Simulation: {label}
   </span>
 }

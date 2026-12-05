@@ -36,3 +36,5 @@
 .simulation-page[data-disaster-active="true"] .mission-list > div { min-height: 1.52rem; padding-block: 0.18rem; }
 .simulation-page[data-disaster-active="true"] .mission-rail .panel-heading h2 { font-size: 0.88rem; }
 .command-status[data-state="active"] { --signal: #ffbb71; }
+.command-status[data-state="running"] { --signal: #74ddec; }
+.command-status[data-state="completed"] { --signal: #78eba4; }

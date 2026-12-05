@@ -49,7 +49,20 @@ class ScenarioStore:
         self.snapshot = ScenarioSnapshot(hospitals=self.base_hospitals)
         self.allocation_plan_id: str | None = None
         self.routing_plan_id: str | None = None
+        self.execution_active = False
         self.next_victim = 1
+
+    def ensure_editable(self):
+        if self.execution_active:
+            raise ScenarioError("Reset the rescue execution before replacing the scenario or editing victims.", 409)
+
+    def ensure_planning(self):
+        with self.lock:
+            if self.execution_active:
+                raise ScenarioError("Finish or reset the active rescue wave before changing plans.", 409)
+
+    def append_events(self, events: tuple[EnvironmentEvent, ...]):
+        self.snapshot = self.snapshot.model_copy(update={"events": (*reversed(events), *self.snapshot.events)})
 
     def read(self) -> ScenarioSnapshot:
         with self.lock:
@@ -65,7 +78,12 @@ class ScenarioStore:
             components=tuple(components),
         )
 
-    def publish(self, scenario: Scenario | None, *events: EnvironmentEvent) -> ScenarioSnapshot:
+    def publish(self, scenario: Scenario | None, *events: EnvironmentEvent, dispatch: bool = False) -> ScenarioSnapshot:
+        if dispatch:
+            self.allocation_plan_id = None
+            self.routing_plan_id = None
+            events = (*events, self.event("Accepted plans handed off to the active rescue wave.", "success",
+                                          category="Rescue Execution"))
         if self.allocation_plan_id is not None:
             events = (*events, self.event("Rescue plan invalidated by a scenario change.", "warning",
                                           category="CSP Allocation"))
@@ -89,7 +107,7 @@ class ScenarioStore:
 
     def record_allocation(self, revision: int, plan_id: str | None, events: tuple[EnvironmentEvent, ...]) -> bool:
         with self.lock:
-            if self.snapshot.revision != revision or self.snapshot.scenario is None:
+            if self.execution_active or self.snapshot.revision != revision or self.snapshot.scenario is None:
                 return False
             if self.allocation_plan_id != plan_id:
                 events = self.invalidate_routing(events, "a rescue allocation change")
@@ -108,7 +126,7 @@ class ScenarioStore:
     def record_routing(self, revision: int, allocation_id: str, plan_id: str | None,
                        events: tuple[EnvironmentEvent, ...]) -> bool:
         with self.lock:
-            if self.snapshot.revision != revision or self.allocation_plan_id != allocation_id:
+            if self.execution_active or self.snapshot.revision != revision or self.allocation_plan_id != allocation_id:
                 return False
             self.routing_plan_id = plan_id
             self.snapshot = self.snapshot.model_copy(update={"events": (*reversed(events), *self.snapshot.events)})
@@ -235,6 +253,7 @@ class ScenarioStore:
             "fire": f"Fire detected in building {buildings[0].id}.",
         }[config.disaster]
         with self.lock:
+            self.ensure_editable()
             self.next_victim = len(victims) + 1
             return self.publish(
                 scenario,
@@ -250,6 +269,7 @@ class ScenarioStore:
 
     def reset(self) -> ScenarioSnapshot:
         with self.lock:
+            self.ensure_editable()
             if self.snapshot.scenario is None:
                 return self.snapshot
             return self.publish(None, self.event("Environment reset. Base city restored.", "success"))
@@ -275,6 +295,7 @@ class ScenarioStore:
 
     def add_victim(self, placement: VictimPlacement) -> ScenarioSnapshot:
         with self.lock:
+            self.ensure_editable()
             scenario = self.active()
             if len(scenario.victims) >= 30:
                 raise ScenarioError("An active scenario can contain at most 30 victims.", 409)
@@ -290,7 +311,10 @@ class ScenarioStore:
 
     def remove_victim(self, victim_id: str) -> ScenarioSnapshot:
         with self.lock:
+            self.ensure_editable()
             scenario = self.active()
+            if any(victim.id == victim_id and victim.status != "waiting" for victim in scenario.victims):
+                raise ScenarioError("Only waiting victims can be removed.", 409)
             victims = tuple(victim for victim in scenario.victims if victim.id != victim_id)
             if len(victims) == len(scenario.victims):
                 raise ScenarioError(f"Victim {victim_id} does not exist.", 404)

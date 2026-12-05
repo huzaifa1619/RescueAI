@@ -36,6 +36,7 @@ class AllocationService:
             self.operation.release()
 
     def expected_snapshot(self, spec: ReasonRequest) -> ScenarioSnapshot:
+        self.store.ensure_planning()
         snapshot = self.store.read()
         if snapshot.scenario is None:
             raise ScenarioError("Generate a disaster before planning rescue resources.", 409)
@@ -139,7 +140,8 @@ class AllocationService:
             assignment = Assignment(
                 victim_id=victim.id, severity=victim.severity, priority=row["priority"],
                 ambulance_id=ambulance.id, hospital_id=hospital.id, checks=checks,
-                victim_node=victim.road_node, ambulance_node=ambulance.road_node, hospital_node=hospital.road_node,
+                victim_node=victim.road_node, ambulance_node=scenario.vehicle_road_nodes.get(ambulance.id, ambulance.road_node),
+                hospital_node=hospital.road_node,
                 explanation=f"{ambulance.id} and {hospital.id} share an open-road component with {victim.id}. "
                             "This proposal fits the available seats, beds, and single-destination rule.",
             )
@@ -147,7 +149,8 @@ class AllocationService:
             vehicle_usage[ambulance.id].append(assignment)
             hospital_usage[hospital.id].append(assignment)
         vehicles = tuple(VehicleAllocation(
-            id=item.id, available=item.dispatch_eligible, capacity=item.capacity, road_node=ambulances[item.id].road_node,
+            id=item.id, available=item.dispatch_eligible, capacity=item.capacity,
+            road_node=scenario.vehicle_road_nodes.get(item.id, ambulances[item.id].road_node),
             victim_ids=tuple(row.victim_id for row in vehicle_usage[item.id]),
             hospital_id=vehicle_usage[item.id][0].hospital_id if vehicle_usage[item.id] else None,
         ) for item in reasoning.vehicles)

@@ -8,18 +8,20 @@ import { InferenceTrace, KnowledgeBase, WorkingMemory } from '../components/reas
 import { ReasoningOverview, ResourceEligibility, VictimQueue } from '../components/reasoning/ReasoningTables.jsx'
 import SemanticExplorer from '../components/reasoning/SemanticExplorer.jsx'
 import { RouteAnalytics } from '../components/routing/RoutePlanning.jsx'
+import { AgentAnalytics } from '../components/execution/AgentPanels.jsx'
 import { requestReasoning } from '../services/api.js'
 
 const allocationTab = 'CSP & Allocation'
 const routeTab = 'Route Optimization'
-const tabs = ['Overview', 'Knowledge Base', 'Working Memory', 'Inference Trace', 'Semantic Network', allocationTab, routeTab]
+const agentsTab = 'Intelligent Agents'
+const tabs = ['Overview', 'Knowledge Base', 'Working Memory', 'Inference Trace', 'Semantic Network', allocationTab, routeTab, agentsTab]
 
 export default function AnalyticsPage() {
-  const { reasoning, simulation, connection, allocation, routing } = useOutletContext()
+  const { reasoning, simulation, connection, allocation, routing, execution } = useOutletContext()
   const { allocationSection, routeOptimization } = useLocation().state ?? {}
   const { result, pending, error, canRun, run } = reasoning
   const [tab, setTab] = useState(routeOptimization ? routeTab : allocationSection ? allocationTab : 'Overview')
-  const reasoningTab = tab !== allocationTab && tab !== routeTab
+  const reasoningTab = ![allocationTab, routeTab, agentsTab].includes(tab)
   const [mode, setMode] = useState('history')
   const [rules, setRules] = useState(null)
   const [rulesError, setRulesError] = useState('')
@@ -99,6 +101,7 @@ export default function AnalyticsPage() {
       {tab === 'Semantic Network' && result && <SemanticExplorer key={result.revision} network={result.network} />}
       {tab === allocationTab && <AllocationWorkspace allocation={allocation} initialSection={allocationSection} />}
       {tab === routeTab && <RouteAnalytics routing={routing} />}
+      {tab === agentsTab && <AgentAnalytics execution={execution.state} />}
       {!result && reasoningTab && tab !== 'Overview' && tab !== 'Knowledge Base' && (tab !== 'Working Memory' || !observations) && (
         <Panel title={tab}><p className="reason-empty">Run inference to inspect this scenario.</p></Panel>
       )}

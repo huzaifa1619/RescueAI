@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { eligibilityNames, priorityNames } from '../components/reasoning/presentation.js'
+import { agentNames } from '../components/execution/presentation.js'
 
 const labels = {
   building: 'Building', hospital: 'Hospital', station: 'Rescue station',
@@ -79,9 +80,10 @@ function PlannedAllocation({ type, id, plan }) {
   </div>
 }
 
-export default function CityInspection({ selection, onClear, onRemove, busy, reasoning, plan }) {
+export default function CityInspection({ selection, onClear, onRemove, busy, reasoning, plan, agent }) {
   const { type, value } = selection
   const showPlan = plan && ['victim', 'vehicle', 'hospital'].includes(type)
+  const shown = agent ? { ...value, status: agent.stops_total ? agentNames[agent.state] : value.status, road_node: agent.node_id } : value
   return (
     <aside className="city-inspection" data-reasoning={Boolean(reasoning || showPlan)} aria-label="Selected entity">
       <div className="city-inspection-heading">
@@ -92,7 +94,7 @@ export default function CityInspection({ selection, onClear, onRemove, busy, rea
       </div>
       {value.name && <strong>{value.name}</strong>}
       <dl>
-        {inspectionFields(type, value).map(([label, detail]) => (
+        {inspectionFields(type, shown).map(([label, detail]) => (
           <div key={label}><dt>{label}</dt><dd>{detail}</dd></div>
         ))}
       </dl>
@@ -106,6 +108,12 @@ export default function CityInspection({ selection, onClear, onRemove, busy, rea
         <p>Rules · {reasoning.rule_ids.join(', ')}</p>
       </div>}
       {showPlan && <PlannedAllocation type={type} id={value.id} plan={plan} />}
+      {agent?.stops_total > 0 && <div className="city-ai-explanation">
+        <strong>Rescue execution</strong>
+        <p>{agent.onboard.length} / {agent.capacity} onboard{agent.onboard.length > 0 && ` · ${agent.onboard.join(', ')}`}</p>
+        <p>Destination {agent.hospital_id} · Target {agent.target?.id ?? '—'}</p>
+        <p>{agent.stops_done}/{agent.stops_total} stops · {agent.remaining_road_ids.length} segments remaining</p>
+      </div>}
       {type === 'victim' && onRemove && (
         <button className="command-button remove-victim" type="button" disabled={busy}
           onClick={() => onRemove(value.id)}>Remove victim</button>

@@ -306,7 +306,7 @@ export function createDisasterVisuals({ terrain, damage, markers, city, roads, i
       }
       const old = new Map(replaced ? [] : victims.map((item) => [item.value.id, item]))
       const existing = victims
-      victims = (scenario?.victims ?? []).map((victim) => {
+      victims = (scenario?.victims ?? []).filter((victim) => victim.status === 'waiting').map((victim) => {
         const item = old.get(victim.id)
         if (item) return item
         const fresh = victimMarker(victim)

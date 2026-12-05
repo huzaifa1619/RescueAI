@@ -8,6 +8,7 @@ import { AllocationResources, VictimAssignments } from '../components/allocation
 import { planNames, searchNames, solverNames } from '../components/allocation/presentation.js'
 import { useConstraints } from '../components/allocation/useConstraints.js'
 import RoutePlanning from '../components/routing/RoutePlanning.jsx'
+import { ExecutionPanel } from '../components/execution/AgentPanels.jsx'
 
 const pendingMessages = {
   solve: 'Generating a rescue plan…',
@@ -46,7 +47,7 @@ function planningMessage(simulation, connection, state, busy) {
 }
 
 export default function RescueTeamsPage() {
-  const { allocation, simulation, city, connection, routing, setRouteOverlay } = useOutletContext()
+  const { allocation, simulation, city, connection, routing, setRouteOverlay, execution } = useOutletContext()
   const { state, canRun, busy, error, comparison } = allocation
   const [mode, setMode] = useState(() => state?.plan?.mode ?? 'mrv_degree')
   const { constraints } = useConstraints()
@@ -63,7 +64,8 @@ export default function RescueTeamsPage() {
     ['Unassigned victims', unassignedCount ?? '—'],
     ['Eligible hospitals', simulation.ready ? hospitals.filter((hospital) => hospital.eligibility !== 'ineligible').length : '—'],
     ['Planned bed usage', simulation.ready ? `${assignedCount ?? 0} / ${availableBeds}` : '—'],
-    ['Allocation status', planNames[state?.status] ?? (simulation.scenario ? 'Plan required' : 'No active scenario')],
+    ['Allocation status', execution.locked ? 'In use by active wave' :
+      planNames[state?.status] ?? (simulation.scenario ? 'Plan required' : 'No active scenario')],
   ]
 
   return (
@@ -74,6 +76,7 @@ export default function RescueTeamsPage() {
           <ChartNoAxesColumnIncreasing size={16} aria-hidden="true" /> Open CSP Analytics
         </Link>
       </div>
+      <ExecutionPanel execution={execution} route={routing} hospitals={simulation.hospitals ?? []} />
       <Panel title="Resource Allocation" icon={ClipboardList} className="allocation-panel">
         <dl className="allocation-metrics" aria-label="Allocation summary">{metrics.map(([label, value]) =>
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -92,7 +95,9 @@ export default function RescueTeamsPage() {
           <button type="button" className="command-button" disabled={!canRun || !plan || Boolean(busy)}
             onClick={() => allocation.clear(plan.id)}><Trash2 size={16} aria-hidden="true" /> Clear Plan</button>
         </div>
-        <p role="status" className="allocation-status">{planningMessage(simulation, connection, state, busy)}</p>
+        <p role="status" className="allocation-status">{execution.locked
+          ? 'The active rescue wave is using its accepted allocation.'
+          : planningMessage(simulation, connection, state, busy)}</p>
         {error && <p className="allocation-error" role="alert">{error}</p>}
         {plan && <div className="allocation-plan-outcome">
           <span className="allocation-badge" data-tone={plan.status === 'limit_reached' ? 'caution' : 'ready'}>{searchNames[plan.status]}</span>
@@ -105,7 +110,7 @@ export default function RescueTeamsPage() {
           </details>}
         </div>}
       </Panel>
-      <RoutePlanning routing={routing} showRoutes={() => setRouteOverlay(true)} />
+      <RoutePlanning routing={routing} showRoutes={() => setRouteOverlay(true)} executing={execution.locked} />
       {simulation.scenario || vehicles.length ? <AllocationResources key={`resources-${plan?.id ?? simulation.revision}`}
         source={source} vehicles={vehicles} hospitals={hospitals} constraints={constraints} /> :
         <Panel title="Team Overview" icon={Ambulance}>

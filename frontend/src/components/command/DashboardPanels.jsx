@@ -1,6 +1,7 @@
 import { Activity, Clock3, Flag, Layers3, Target, UsersRound } from 'lucide-react'
 import { statistics } from '../../content/commandCenter.js'
 import Panel from './Panel.jsx'
+import { waveNames } from '../execution/presentation.js'
 
 export function PageHeader({ title, children }) {
   return (
@@ -21,6 +22,7 @@ export function StatisticsStrip({ city, scenario, compact = false }) {
   const values = {
     blue: scenario?.victims.length,
     critical: scenario?.victims.filter((victim) => victim.severity === 'critical').length,
+    positive: scenario?.victims.filter((victim) => victim.status === 'rescued').length,
     vehicle: scenario?.available_vehicle_ids.length ?? city?.rescue_vehicles.filter((vehicle) => vehicle.status === 'standby').length,
     amber: scenario?.blocked_road_ids.length ?? city?.graph.roads.filter((road) => road.blocked).length,
     violet: capacity && `${scenario?.hospitals.reduce((sum, site) => sum + site.available_capacity, 0) ?? capacity.available} / ${capacity.total}`,
@@ -45,16 +47,29 @@ const missionFields = [
   { label: 'Selected algorithm', value: 'Not configured', icon: Layers3 },
 ]
 
-export function MissionStatus({ scenario }) {
+export function MissionStatus({ scenario, execution }) {
+  const progress = execution?.total ? Math.round(execution.rescued * 100 / execution.total) : 0
   const fields = scenario ? [
     { label: 'Current disaster', value: scenario.disaster, icon: Activity },
     { label: 'Mission status', value: 'Disaster Active — Awaiting Rescue Planning', icon: Flag },
     { label: 'Intensity', value: scenario.intensity, icon: Layers3 },
     { label: 'Affected buildings', value: scenario.affected_buildings.length, icon: Layers3 },
-    { label: 'Waiting victims', value: scenario.victims.length, icon: UsersRound },
+    { label: 'Waiting victims', value: scenario.victims.filter((victim) => victim.status === 'waiting').length, icon: UsersRound },
     { label: 'Road network', icon: Activity, value: scenario.operational_graph.components.length === 1
       ? 'Connected' : `${scenario.operational_graph.components.length} separate regions` },
   ] : missionFields
+  if (scenario && execution?.wave) fields.splice(1, 5,
+    { label: 'Mission status', value: waveNames[execution.status], icon: Flag },
+    { label: 'Total victims', value: execution.total, icon: UsersRound },
+    { label: 'Waiting victims', value: execution.waiting, icon: UsersRound },
+    { label: 'Victims onboard', value: execution.onboard, icon: UsersRound },
+    { label: 'Victims rescued', value: execution.rescued, icon: UsersRound },
+    { label: 'Active ambulances', value: execution.active, icon: Activity },
+    { label: 'Completed this wave', value: execution.completed, icon: Activity },
+    { label: 'Completed across waves', value: execution.cumulative_completed, icon: Activity },
+    { label: 'Blocked agents', value: execution.blocked, icon: Flag },
+    { label: 'Beds available', value: scenario.hospitals.reduce((total, site) => total + site.available_capacity, 0), icon: Layers3 },
+  )
   return (
     <Panel title="Mission Status" icon={Target} collapsible>
       <dl className="mission-list">
@@ -66,18 +81,10 @@ export function MissionStatus({ scenario }) {
         ))}
         <div className="mission-progress">
           <dt><Target size={15} aria-hidden="true" />Rescue progress</dt>
-          <dd>0%</dd>
-          <progress aria-label="Rescue progress" value={0} max={100} />
+          <dd>{progress}%</dd>
+          <progress aria-label="Rescue progress" value={progress} max={100} />
         </div>
       </dl>
-    </Panel>
-  )
-}
-
-export function RescueTeamSummary() {
-  return (
-    <Panel title="Rescue Teams" icon={UsersRound} collapsible>
-      <p className="panel-note">No rescue teams assigned.</p>
     </Panel>
   )
 }

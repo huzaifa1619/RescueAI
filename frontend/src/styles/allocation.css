@@ -25,7 +25,7 @@
 .allocation-controls:has(label) { align-items: flex-end; }
 .allocation-tabs .command-button { min-height: 2rem; font-size: 0.8rem; }
 .allocation-tabs .command-button[aria-pressed="true"] { background: #133e50; border-color: #58afbf; color: #e2fcff; }
-.allocation-primary.command-button {
+.allocation-primary.command-button:not(:disabled) {
   color: #071e28;
   background: #74ddec;
   border-color: #94e9f4;
@@ -150,6 +150,27 @@
 .route-panel details > :is(dl, p, div, details) { margin-top: 0.65rem; }
 .route-panel summary { color: #a4e8f1; cursor: pointer; }
 .route-panel caption { color: #b1cfdf; padding: 0.35rem; text-align: left; }
+.execution-summary, .execution-transitions, .execution-admissions {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.68rem;
+  list-style: none;
+}
+.execution-summary li, .execution-transitions li, .execution-admissions > div {
+  display: grid;
+  gap: 0.23rem;
+  padding: 0.45rem 0.58rem;
+  border: 1px solid #25495d;
+  border-radius: 0.28rem;
+  color: #b1cfdf;
+  font-size: 0.77rem;
+}
+.execution-summary strong, .execution-transitions strong, .execution-admissions dt { color: #d4f4f8; }
+.execution-summary { max-height: 12rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #385f73 #0d1c28; }
+.execution-summary .command-button { margin-left: 0.3rem; }
+.execution-admissions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.execution-admissions dd { margin: 0; }
 .allocation-pagination { justify-content: flex-end; border-top: 1px solid #284657; }
 .allocation-comparison-table { min-width: 39rem; }
 .allocation-chart { display: grid; gap: 0.43rem; padding: 0.4rem 0.8rem 0.72rem; font-size: 0.81rem; color: #c1d9e5; }

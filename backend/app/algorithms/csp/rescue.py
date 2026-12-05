@@ -65,7 +65,8 @@ def build_problem(city: City, scenario: Scenario, reasoning: ReasoningResult) ->
     if reasoning.status != "complete" or reasoning.scenario_id != scenario.id:
         raise ValueError("Allocation requires complete reasoning for the current scenario.")
 
-    vehicles = {item.id: item for item in city.rescue_vehicles}
+    vehicles = {item.id: item.model_copy(update={"road_node": scenario.vehicle_road_nodes[item.id]})
+                if item.id in scenario.vehicle_road_nodes else item for item in city.rescue_vehicles}
     hospitals = {item.id: item for item in city.hospitals}
     inferences = {item.id: item for item in reasoning.victims}
     vehicle_results = {item.id: item for item in reasoning.vehicles}
@@ -249,7 +250,10 @@ def validate_solution(problem: RescueProblem, assignments: list[dict]) -> list[d
 
     def component(entities, key):
         entity = entities.get(key)
-        return problem.regions[entity.road_node] if entity else None
+        if not entity:
+            return None
+        node = problem.scenario.vehicle_road_nodes.get(key, entity.road_node) if entities is vehicles else entity.road_node
+        return problem.regions[node]
 
     def connected(first, first_key, second, second_key):
         region = component(first, first_key)

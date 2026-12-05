@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestAllocation } from '../services/api.js'
 
-export function useAllocation({ scenario, revision, ready, busy, refresh }, connectionStatus, reasoningReady) {
+export function useAllocation({ scenario, revision, ready, busy, refresh }, connectionStatus, reasoningReady, allocationEvent) {
   const [cached, setCached] = useState(null)
   const [comparison, setComparison] = useState(null)
   const [request, setRequest] = useState(null)
@@ -31,7 +31,7 @@ export function useAllocation({ scenario, revision, ready, busy, refresh }, conn
       cancelAnimationFrame(frame)
       controller.abort()
     }
-  }, [id, online, ready, revision, refresh])
+  }, [allocationEvent, id, online, ready, revision, refresh])
 
   useEffect(() => () => active.current?.abort(), [])
 

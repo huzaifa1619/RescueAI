@@ -240,6 +240,7 @@ export function drawCity(world, city) {
   base.addChild(terrain, streets, landscaping)
   const shadows = new Graphics()
   const structures = new Container({ sortableChildren: true, label: 'Buildings and vehicles' })
+  const vehicles = new Container({ sortableChildren: true, label: 'Moving ambulances' })
   const network = new Container()
   const selection = new Graphics()
   const allocationHighlights = new Graphics()
@@ -251,7 +252,7 @@ export function drawCity(world, city) {
   const disasterEffects = new Container({ label: 'Disaster effects' })
   const rescueRoutes = new Graphics({ label: 'Rescue routes' })
   const rescueStops = new Container({ label: 'Rescue route stops' })
-  world.addChild(base, hazardGround, shadows, rescueRoutes, structures,
+  world.addChild(base, hazardGround, shadows, rescueRoutes, structures, vehicles,
     disasterEffects, network, allocationHighlights, selection, labels, victimMarkers, rescueStops)
 
   const nodes = new Map(city.graph.nodes.map((node) => [node.id, node]))
@@ -328,8 +329,8 @@ export function drawCity(world, city) {
     const mesh = new Graphics({ label: value.id })
     const shape = paintAmbulance(mesh, value)
     mesh.zIndex = shape.depth
-    structures.addChild(mesh)
-    return { type: 'vehicle', value, ...shape }
+    vehicles.addChild(mesh)
+    return { type: 'vehicle', value, mesh, shape, ...shape, dx: 0, dy: 0, heading: value.heading }
   })
   const labelsReserved = [
     ...cars.map((item) => area(item.faces.flat())),
@@ -338,7 +339,11 @@ export function drawCity(world, city) {
   const labeled = [...cars, ...signs]
   for (const item of labeled) {
     const tint = item.type === 'hospital' ? 0xff8794 : item.type === 'station' ? 0x6ee3ee : 0xc7eaff
-    item.badge = placeBadge(labels, item, labelsReserved, tint)
+    if (item.type === 'vehicle') {
+      item.badgeLayer = new Container()
+      labels.addChild(item.badgeLayer)
+    }
+    item.badge = placeBadge(item.badgeLayer ?? labels, item, labelsReserved, tint)
   }
 
   const edges = new Graphics()
@@ -390,11 +395,11 @@ export function drawCity(world, city) {
     if (victim) return victim
     const padding = Math.min(5, 4 / scale)
     for (const item of labeled) {
-      const { badge } = item
-      if (badge && point.x >= badge.left - 1 && point.x <= badge.right + 1 &&
-        point.y >= badge.top - 1 && point.y <= badge.bottom + 1) return item
+      const { badge, dx = 0, dy = 0 } = item
+      if (badge && point.x >= badge.left + dx - 1 && point.x <= badge.right + dx + 1 &&
+        point.y >= badge.top + dy - 1 && point.y <= badge.bottom + dy + 1) return item
     }
-    const car = cars.find((item) => item.faces.some((face) => inside(point, face)) ||
+    const car = cars.find((item) => item.faces.some((face) => inside({ x: point.x - item.dx, y: point.y - item.dy }, face)) ||
       Math.hypot(point.x - item.anchor.x, point.y - item.anchor.y) <= 3.4 + padding / 2)
     if (car) return car
     if (network.visible) {
@@ -451,8 +456,40 @@ export function drawCity(world, city) {
     findEntity(type, id) {
       return type === 'victim' ? effects.findVictim(id) : labeled.find((item) => item.type === type && item.value.id === id)
     },
+    moveVehicles(agents, elapsed, smooth) {
+      for (const item of cars) {
+        const agent = agents?.get(item.value.id)
+        const place = agent?.position ?? item.value.location
+        const ratio = agent?.remaining_ms ? Math.min(1, Math.min(elapsed, 240) / agent.remaining_ms) : 0
+        const location = ratio ? {
+          x: place.x + (agent.destination.x - place.x) * ratio,
+          y: place.y + (agent.destination.y - place.y) * ratio,
+        } : place
+        const wanted = agent?.heading ?? item.value.heading
+        const turn = ((wanted - item.heading + 540) % 360) - 180
+        const heading = !smooth || Math.abs(turn) <= 30 ? wanted :
+          (item.heading + Math.sign(turn) * 30 + 360) % 360
+        const start = project(item.value.location)
+        const target = project(location)
+        const dx = target.x - start.x
+        const dy = target.y - start.y
+        if (heading === item.heading && dx === item.dx && dy === item.dy) continue
+        if (heading !== item.heading) {
+          item.shape = paintAmbulance(item.mesh.clear(), { ...item.value, heading })
+          item.faces = item.shape.faces
+          item.heading = heading
+        }
+        item.dx = dx
+        item.dy = dy
+        item.mesh.position.set(dx, dy)
+        item.mesh.zIndex = location.x + location.y
+        item.badgeLayer.position.set(dx, dy)
+        item.anchor = { x: item.shape.anchor.x + dx, y: item.shape.anchor.y + dy }
+        item.outline = item.shape.outline.map(({ x, y }) => ({ x: x + dx, y: y + dy }))
+      }
+    },
     setRoutes(routes) {
-      drawRoutes(rescueRoutes, routes, routeRoads)
+      drawRoutes(rescueRoutes, routes, routeRoads, blocked)
       drawRouteStops(rescueStops, routes, routeNodes)
     },
     setAllocation(allocation) {

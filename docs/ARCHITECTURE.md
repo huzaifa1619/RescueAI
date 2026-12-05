@@ -111,7 +111,7 @@ For a worked example with one seat per ambulance and one bed per hospital, let A
 
 Each accepted assignment supplies `victim_id`, `ambulance_id`, `hospital_id`, `priority`, and the three road-access nodes. Module 06 groups assignments by ambulance and uses the matching open-road snapshot. One ambulance has one receiving hospital per wave.
 
-Solving and acceptance leave actual positions, beds, and victim status unchanged. Planned arrivals and projected remaining beds live in the plan. Real edits increment the revision and invalidate the proposal, and the frontend discards revision-mismatched results. Search runs outside the scenario lock, with a final atomic revision check before publication. Comparison counts visited nodes, attempts (including fallback), dynamic constraint evaluations and failures, backtracks, and pruning decisions. Static filtering evidence lives in the domain explorer. Trace truncation does not truncate the search or its counters. No route costs or travel paths are calculated here. The `agents/` package remains reserved for future execution and replanning.
+Solving and acceptance leave actual positions, beds, and victim status unchanged. Planned arrivals and projected remaining beds live in the plan. Real edits increment the revision and invalidate the proposal, and the frontend discards revision-mismatched results. Search runs outside the scenario lock, with a final atomic revision check before publication. Comparison counts visited nodes, attempts (including fallback), dynamic constraint evaluations and failures, backtracks, and pruning decisions. Static filtering evidence lives in the domain explorer. Trace truncation does not truncate the search or its counters. Module 07 supplies current ambulance access nodes and actual beds for subsequent waves.
 
 ## Intelligent route optimization
 
@@ -128,7 +128,28 @@ Each mission uses the allocated ambulance and hospital, with legs through the vi
 
 Write requests supply `scenario_id`, `revision`, and `allocation_id`. Accept and clear also supply `plan_id`. Routing is ready after allocation acceptance. Generation yields a reviewable, partial, or failed plan. Scenario edits, reset, and allocation replacement or clear invalidate old routes. The scenario lock makes publication and acceptance conditional on the same revision and allocation ID. Live Simulation draws only complete missions on the actual roads, with route colors, pickup markers, isolation, and direction arrows. The event log records planning outcomes and invalidation, and Analytics shows the expanded node order and up to 12 representative weighted queue expansions per leg.
 
-Module 07 can read an accepted plan from `GET /api/ai/routing`, then validate its scenario revision and allocation ID before using its ordered stops, legs, and road IDs. Routing is in-memory and covers one wave per ambulance. Displayed route cost uses graph weights. Execution timing, ambulance movement, victim status changes, and hospital occupancy are outside this planning model.
+Module 07 validates and consumes the current accepted route plan at dispatch. Routing is in-memory and covers one wave per ambulance. Displayed route cost uses graph weights. Execution advances on a separate simulation clock using physical road length.
+
+## Intelligent rescue agents
+
+Each assigned ambulance runs a goal-based finite-state machine in `agents/rescue.py`. Dispatch binds the accepted stops and legs. The agent perceives its road position, next stop, road closures, free seats, and hospital availability. It moves to the current stop, verifies a pickup or admission, and transitions to its next leg, completion, or a safe wait. Unassigned ambulances remain on standby. The execution API retains recent decisions and reasons for AI Analytics and records operational milestones in the filterable Rescue Execution log.
+
+The application lifespan runs one 100 ms backend tick. A paused wave advances only when stepped, by half a simulated second per step. Running speed supports 1×, 2×, and 4× at a nominal 40 city units per simulated second. All operational mutations share the scenario lock. Pickup changes a waiting victim to onboard. Hospital transport marks passengers as transporting. Admission atomically verifies eligibility and remaining beds, consumes one bed per admitted passenger, and makes the ambulance available at that hospital's road-access node. Progress counts admissions.
+
+Starting requires waiting victims, a current accepted allocation, and a current accepted route. Dispatch records the handoff and retires the planning records as current proposals. The active wave retains its mission copy and blocks competing planning and destructive environment edits while running or paused. Roads can still be edited. An ambulance already on a newly affected road segment clears that segment to its far node before reevaluating its remaining route. It enters only open segments. Replanning uses the selected search algorithm and keeps the original hospital and remaining pickup order. An unreachable or ineligible destination causes a wait with passengers retained. Agents retry when relevant road access or hospital eligibility changes. Execution reports current-wave and incident-wide completed missions separately.
+
+The first wave starts at the ambulances' road-access nodes. Later waves start at each vehicle's actual last destination. The map interpolates within the current authorized segment and reuses the city scene. Agents move independently at fixed speed, and pickups and admissions occur at road-access nodes. Hospital assignments stay fixed within a wave, and occupied beds stay occupied until reset. State persists for the backend process. Confirmed execution reset restores the original incident state and retains the log.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/ai/execution` | Wave, scenario revision, road positions, onboard and admitted victims, and operational counts |
+| `POST /api/ai/execution/start` | Dispatch using `scenario_id`, `revision`, and `route_plan_id` |
+| `POST /api/ai/execution/pause`, `/resume`, and `/step` | Control live progression or advance one paused step |
+| `POST /api/ai/execution/speed` | Set `speed` to 1, 2, or 4 |
+| `POST /api/ai/execution/reset` | Restore the pre-execution scenario with `confirmed: true` |
+| `POST /api/ai/execution/next-wave` | Refresh inference and propose a CSP allocation using remaining waiting victims and actual resources |
+
+Each new proposal goes through the existing approval and routing controls. A proposal with no feasible assignments reports that the remaining waiting victims cannot currently be reached or accommodated.
 
 ## Simulation engine responsibilities
 
@@ -142,7 +163,7 @@ Future allocation must use `accepts_rescues` and `available_capacity` from the c
 
 The flood view builds one procedural translucent surface from the flooded road corridors, clipped to the city platform. The shoreline, ripples, and flowing highlights render below buildings, ambulances, and victim markers. The renderer caches static scenery at ordinary zoom, keeps detailed geometry at high zoom, and updates reused ripple and particle shapes. Scenario edits only rebuild the geometry they change.
 
-Future AI modules can use `ScenarioSnapshot.scenario` for the current victims, affected buildings, and available resources. They can join stable road node and entity IDs with the immutable city response. Operational graph components expose isolated regions. Hazard animation uses scenario facts, while graph costs retain their base weights and road closures control traversal. Victims remain waiting and vehicles remain stationary until rescue execution is implemented.
+The current scenario records victims, affected buildings, available resources, and completed vehicle road positions. Operational graph components expose isolated regions. Hazard animation uses scenario facts, while graph costs retain their base weights and road closures control traversal. The execution service holds in-progress ambulance poses and mission state.
 
 Subsequent PixiJS work will extend the existing city, camera, and inspector with:
 

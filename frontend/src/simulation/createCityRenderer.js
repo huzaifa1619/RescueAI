@@ -59,6 +59,9 @@ export async function createCityRenderer({
   let priorityMarkers = null
   let allocationMarkers = null
   let routeMarkers = null
+  let executionState = null
+  let agents = null
+  let receivedAt = 0
 
   const camera = createCamera(scene.bounds, (view, x, y, fit) => {
     world.scale.set(view.scale)
@@ -79,6 +82,16 @@ export async function createCityRenderer({
     updateEffects()
   }
 
+  function hasMovingAgents(now) {
+    return executionState?.status === 'running' && now - receivedAt < 240 &&
+      executionState.agents.some((agent) => agent.remaining_ms > 0)
+  }
+
+  function drawAgents(now, smooth) {
+    scene.moveVehicles(agents, smooth ? now - receivedAt : 0, smooth)
+    if (active?.type === 'vehicle' || hovered?.type === 'vehicle') scene.highlight(active, hovered)
+  }
+
   function updateEffects() {
     cancelAnimationFrame(effectFrame)
     effectFrame = 0
@@ -94,10 +107,12 @@ export async function createCityRenderer({
 
     scene.effects.frame(reduced ? 1.3 : performance.now() / 1000, reduced ? 4.3 : age())
     app.render()
-    if (reduced || document.hidden || (scenario.disaster === 'earthquake' && age() >= 4.2)) return
+    const animatedHazards = () => scenario.disaster !== 'earthquake' || age() < 4.2
+    if (reduced || document.hidden || (!animatedHazards() && !hasMovingAgents(performance.now()))) return
 
     const interval = 1000 / 25
     function tick(now) {
+      effectFrame = 0
       const elapsed = age()
       if (now - lastDraw >= interval) {
         lastDraw = now - (now - lastDraw) % interval
@@ -106,11 +121,12 @@ export async function createCityRenderer({
           world.position.set(cameraPosition.x + Math.sin(now * 0.073) * strength,
             cameraPosition.y + Math.cos(now * 0.084) * strength * 0.52)
         }
-        scene.effects.frame(now / 1000, elapsed)
+        if (animatedHazards()) scene.effects.frame(now / 1000, elapsed)
+        if (executionState) drawAgents(now, true)
         app.render()
       }
-      if (scenario.disaster !== 'earthquake' || elapsed < 4.2) effectFrame = requestAnimationFrame(tick)
-      else {
+      if (animatedHazards() || hasMovingAgents(now)) effectFrame = requestAnimationFrame(tick)
+      else if (scenario.disaster === 'earthquake') {
         world.position.set(cameraPosition.x, cameraPosition.y)
         scene.effects.frame(now / 1000, 4.3)
         app.render()
@@ -233,7 +249,7 @@ export async function createCityRenderer({
         camera.focus(item.base ?? item.anchor)
       }
     },
-    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit, priorities, allocations, routes }) {
+    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit, priorities, allocations, routes, execution }) {
       edit = onEdit
       if (editMode !== mode) {
         editMode = mode
@@ -246,7 +262,10 @@ export async function createCityRenderer({
       const networkChanged = showNetwork !== roadNetwork
       const priorityChanged = priorityMarkers !== priorities
       const allocationChanged = allocationMarkers !== allocations
-      const routesChanged = routeMarkers !== routes
+      const routeKey = routes?.map((route) => [route.ambulance_id, route.road_ids, route.completed_roads,
+        route.stops.map((stop) => [stop.kind, stop.node_id, stop.number])].join(':')).join(';')
+      const routesChanged = routeMarkers !== routeKey || scenarioChanged
+      const executionChanged = executionState !== execution
       if (scenarioChanged) {
         scenario = currentScenario
         scene.setScenario(scenario, camera.scale)
@@ -264,15 +283,21 @@ export async function createCityRenderer({
         scene.setAllocation(allocations)
       }
       if (routesChanged) {
-        routeMarkers = routes
+        routeMarkers = routeKey
         scene.setRoutes(routes)
       }
+      if (executionChanged) {
+        executionState = execution
+        agents = execution ? new Map(execution.agents.map((agent) => [agent.id, agent])) : null
+        receivedAt = performance.now()
+        drawAgents(receivedAt, execution?.status === 'running' && !reducedMotion && !motion.matches)
+      }
       reduceMotion = reducedMotion
-      if (newIncident || motionChanged) updateMotion()
+      if (newIncident || motionChanged || (executionChanged && !effectFrame && hasMovingAgents(receivedAt))) updateMotion()
       showNetwork = roadNetwork
       scene.showNetwork(roadNetwork)
       if (!roadNetwork && active?.type === 'node') select(null)
-      else if (scenarioChanged || networkChanged || priorityChanged || allocationChanged || routesChanged) app.render()
+      else if (scenarioChanged || networkChanged || priorityChanged || allocationChanged || routesChanged || executionChanged) app.render()
     },
     destroy() {
       camera.stop()

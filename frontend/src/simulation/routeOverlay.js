@@ -1,8 +1,14 @@
 import { Graphics, Text } from 'pixi.js'
 
-export function drawRoutes(lines, routes, roads) {
+export function drawRoutes(lines, routes, roads, blocked) {
   lines.clear()
   if (!routes?.length) return
+  for (const route of routes) {
+    for (const key of route.completed_roads ?? []) {
+      const { from, to } = roads.get(key)
+      lines.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ color: route.color, width: 1.2, alpha: 0.3 })
+    }
+  }
 
   const sharedRoads = new Map()
   for (const { road_ids, ambulance_id } of routes) {
@@ -13,6 +19,7 @@ export function drawRoutes(lines, routes, roads) {
   }
   for (const route of routes) {
     for (const [index, key] of route.road_ids.entries()) {
+      if (blocked.has(key)) continue
       const { value, from, to } = roads.get(key)
       const forward = route.node_ids[index] === value.source
       const owners = sharedRoads.get(key)
@@ -45,7 +52,7 @@ export function drawRouteStops(container, routes, locations) {
     route.stops.forEach((stop, index) => {
       const { x, y } = locations.get(stop.node_id)
       if (!collocated.has(stop.node_id)) collocated.set(stop.node_id, { x, y, marks: [] })
-      const label = stop.kind === 'origin' ? 'O' : stop.kind === 'hospital' ? 'H' : String(index)
+      const label = stop.kind === 'origin' ? 'O' : stop.kind === 'hospital' ? 'H' : String(stop.number ?? index)
       collocated.get(stop.node_id).marks.push({ label, color: route.color })
     })
   }

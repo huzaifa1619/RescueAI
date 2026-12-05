@@ -27,7 +27,7 @@ function FocusMap({ mission, plan, showRoutes }) {
       isolateRoute: mission.failure ? undefined : mission.ambulance_id }}>Focus Map</Link>
 }
 
-export default function RoutePlanning({ routing, showRoutes }) {
+export default function RoutePlanning({ routing, showRoutes, executing }) {
   const [algorithm, setAlgorithm] = useState('astar')
   const navigate = useNavigate()
   const { allocationId, busy, canRun, error, plan, status } = routing
@@ -51,8 +51,8 @@ export default function RoutePlanning({ routing, showRoutes }) {
     </div>
     <p className="allocation-status" role="status">
       <span className="allocation-badge" data-tone={allocationId ? 'ready' : 'muted'}>
-        {allocationId ? 'Allocation accepted' : 'No accepted allocation'}
-      </span>{' '}{pendingMessages[busy] ?? statusMessages[status]}
+        {executing ? 'Active wave' : allocationId ? 'Allocation accepted' : 'No accepted allocation'}
+      </span>{' '}{executing ? 'The active wave is following its execution routes.' : pendingMessages[busy] ?? statusMessages[status]}
     </p>
     {error && <p className="allocation-error" role="alert">{error}</p>}
     {plan && Boolean(plan.missions.length) && <div className="allocation-table-wrap">
