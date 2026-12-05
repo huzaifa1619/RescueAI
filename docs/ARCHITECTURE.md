@@ -63,7 +63,7 @@ The queue takes the highest applicable urgency. Ties favor danger, injury severi
 | Route feasibility | Travel from a specific origin to a destination through the current open-road graph. Module 04 reports component-level isolation. Route validation and optimization belong to Module 06. |
 | Resource allocation | Selecting concrete victims, vehicles, and destinations subject to resource constraints. This is the responsibility of Module 05. Inference leaves the scenario, vehicle state, and bed counts intact. |
 
-Module 05 can consume the ranked victims, hospital eligibility with effective bed counts, and ambulance candidates with carrying capacity from `ReasoningResult`. Use a complete result carrying the same scenario ID and revision as the latest authoritative snapshot. `GET /api/city` supplies stable entity IDs and access nodes, and `GET /api/scenario` supplies current open-road IDs and connected components. Join these records by ID when checking resource constraints and reporting disconnected candidates. The reasoning engine uses the existing Python, Pydantic, and NetworkX stack.
+Module 05 consumes ranked victims, effective hospital beds, and ambulance candidates from a complete `ReasoningResult` for the same scenario ID and revision. It joins those records to authoritative city access nodes and current open-road components. The reasoning and allocation modules use the existing Python, Pydantic, and NetworkX stack.
 
 ### Reasoning API and synchronization
 
@@ -77,7 +77,41 @@ Module 05 can consume the ranked victims, hospital eligibility with effective be
 
 Generation, edits, and reset increment the scenario revision. Idempotent edits and AI event publication leave it unchanged. A scenario edit that commits during inference prevents publication of its obsolete result and log events. Cached inference is valid only for the exact revision. Map and Analytics hide obsolete results and ask for an explicit rerun. The observed view is rebuilt from the current snapshot before inference. Three summary events are normally published per completed run, with detailed evidence kept in Analytics. Reset clears the reasoning view, and the event history remains available for review within the same backend process.
 
-The Python packages under `algorithms/` remain available for future graph search and CSP work. The `agents/` package is reserved for future rescue agents and replanning.
+## Constraint satisfaction and resource allocation
+
+`algorithms/csp/solver.py` contains the generic recursive search. Its adapter checks candidate values, applies and undoes resource changes, and supplies resource overlaps and an optimistic bound. `algorithms/csp/rescue.py` builds the rescue problem from the real city, scenario, and reasoning result. `services/allocation.py` runs the existing reasoning service when needed, validates each result, and guards plan publication and acceptance against scenario changes.
+
+Each waiting victim is one variable. Its initial domain is the Cartesian product of the city's ambulances and hospitals. Static filtering removes unavailable ambulances, ineligible or full hospitals, and pairs separated by blocked roads. `UNASSIGNED` is always a fallback and is excluded from real domain counts. Connectivity is checked between the actual three access nodes. Smaller connected components remain usable when they contain matching resources.
+
+| Constraint | Enforcement |
+| --- | --- |
+| C01 victim uniqueness | One variable and at most one assignment per victim |
+| C02 availability, C04 eligibility, C08 waiting status | Unary filters from the authoritative snapshot and reasoning |
+| C03 ambulance capacity, C05 hospital capacity | Global counters for residual seats and effective beds |
+| C06 ambulance access, C07 hospital access | Candidate filtering using open-road component membership |
+| C09 revision and references | Matching IDs, complete reasoning, and final revision check under the scenario lock |
+| C10 dispatch-wave destination | Assignments sharing an ambulance must share one hospital. Assigning the first victim binds that destination until its last seat reservation is undone. |
+
+The objective is the tuple of assigned counts `(P1, P2, P3, P4)`, compared lexicographically. Standard mode uses stable priority and victim ID order. MRV picks the variable with the fewest currently feasible real pairs. In the third mode, a tie favors the variable interacting with the most remaining victims through a shared ambulance or hospital in their feasible domains. Priority and victim ID settle remaining ties. Each mode uses the same stable ordering of candidate pairs and puts the fallback last. The first equal-scoring incumbent under that mode's traversal wins the tie, so equivalent optimal assignments may differ across modes.
+
+At each node the solver saves a feasible incumbent, since unvisited victims can take the fallback. The bound fills residual seats and beds in priority order using the number of remaining victims with feasible pairs. It relaxes destination coupling and other competition, so it can overestimate, and pruning occurs only when it cannot beat the incumbent. The default node cap is 3,000 and the default retained trace is 240 events. The API accepts 1–20,000 nodes and 0–1,000 trace events. Exhausted or safely bounded search proves the objective. A stopped search returns the incumbent with `limit_reached`. Zero assignable victims are a valid outcome.
+
+For a worked example with one seat per ambulance and one bed per hospital, let A use V1/H1 or V1/H2, and let B use only V2/H1. Standard tries A at V1/H1 and initially finds one assignment. Backtracking restores the bed at H1. A at V1/H2 then permits B at V2/H1 and raises the optimum to two. MRV chooses B first because its domain has one real pair. An independent test gives four variables equally sized domains and verifies that degree selects the one sharing a resource with the most remaining variables.
+
+### Allocation API and routing handoff
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/ai/allocation` | Current plan and lifecycle status for the authoritative revision |
+| `POST /api/ai/allocation/solve` | Propose a plan for `scenario_id` and `revision`, using `standard`, `mrv`, or `mrv_degree` |
+| `POST /api/ai/allocation/compare` | Measure all three modes on the same inputs, objective, and node budget without replacing the plan |
+| `GET /api/ai/allocation/constraints` | Definitions and examples for C01–C10 |
+| `GET /api/ai/allocation/trace` | Current plan ID, revision, retained trace, and truncation flag |
+| `POST /api/ai/allocation/accept` and `/clear` | Update or remove the proposal for the supplied `plan_id`, `scenario_id`, and `revision` |
+
+Module 06 can read an accepted plan from `GET /api/ai/allocation` when the response's plan ID, scenario ID, and revision are current. Each assignment supplies `victim_id`, `ambulance_id`, `hospital_id`, `priority`, and `victim_node`, `ambulance_node`, and `hospital_node`. Group by ambulance and route against the matching `GET /api/scenario` open-road snapshot. One ambulance has one receiving hospital per wave. A future execution model can add explicit wave or trip IDs, with routing accounting for pickup order within each trip.
+
+Solving and acceptance leave actual positions, beds, and victim status unchanged. Planned arrivals and projected remaining beds live in the plan. Real edits increment the revision and invalidate the proposal, and the frontend discards revision-mismatched results. Search runs outside the scenario lock, with a final atomic revision check before publication. Comparison counts visited nodes, attempts (including fallback), dynamic constraint evaluations and failures, backtracks, and pruning decisions. Static filtering evidence lives in the domain explorer. Trace truncation does not truncate the search or its counters. No route costs or travel paths are calculated here. The `agents/` package remains reserved for future execution and replanning.
 
 ## Simulation engine responsibilities
 

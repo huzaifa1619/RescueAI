@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Ambulance, Camera, Cross, Gauge, GitFork, MapPinned, Maximize, Minimize, Pause, Play, ScanLine,
+  Ambulance, Camera, Cross, Gauge, GitFork, MapPinned, Maximize, Minimize, Pause, Play, ScanLine, Boxes,
   RotateCcw, ShieldPlus, SkipForward, TrafficCone, TreePine, TriangleAlert,
   UserRound, ZoomIn, ZoomOut,
 } from 'lucide-react'
@@ -8,6 +8,7 @@ import Panel from '../components/command/Panel.jsx'
 import CityCanvas from './CityCanvas.jsx'
 import CityInspection, { CityHover } from './CityInspection.jsx'
 import { priorityNames } from '../components/reasoning/presentation.js'
+import { allocationMarks } from './allocationOverlay.js'
 
 const legendItems = [
   { label: 'Hospital', icon: Cross, tone: 'critical' },
@@ -50,7 +51,7 @@ function MapLegend() {
 }
 
 function SimulationToolbar({ live, fullscreen, onFullscreen, ready, controller, network, onNetwork, zoom,
-  canShowPriority, showPriority, setShowPriority }) {
+  canShowPriority, showPriority, setShowPriority, canShowAllocation, showAllocation, setShowAllocation }) {
   const button = useRef(null)
   const fullscreenLabel = fullscreen ? 'Exit fullscreen simulation' : 'Fullscreen simulation'
 
@@ -81,6 +82,10 @@ function SimulationToolbar({ live, fullscreen, onFullscreen, ready, controller, 
       {canShowPriority && <button type="button" className="icon-button priority-overlay-toggle" aria-pressed={showPriority}
         disabled={!ready} onClick={() => setShowPriority(!showPriority)}>
         <ScanLine size={15} aria-hidden="true" /> AI Priority
+      </button>}
+      {canShowAllocation && <button type="button" className="icon-button allocation-overlay-toggle"
+        aria-pressed={showAllocation} disabled={!ready} onClick={() => setShowAllocation(!showAllocation)}>
+        <Boxes size={15} aria-hidden="true" /> Resource Allocation
       </button>}
       {live && <button className="icon-button viewport-fullscreen" type="button" ref={button}
         aria-label={fullscreenLabel} title={fullscreenLabel} onClick={onFullscreen}>
@@ -127,7 +132,7 @@ function EnvironmentTools({ mode, onMode, severity, onSeverity, busy }) {
 
 export default function SimulationViewport({
   city, simulation, reducedMotion, live = false, fullscreen = false, onFullscreen, initialMode = 'inspect',
-  reasoning, showPriority, setShowPriority, focus,
+  reasoning, showPriority, setShowPriority, focus, plan, showAllocation, setShowAllocation,
 }) {
   const controller = useRef(null)
   const [ready, setReady] = useState(false)
@@ -142,6 +147,7 @@ export default function SimulationViewport({
   const complete = reasoning?.status === 'complete'
   const priorities = useMemo(() => complete && showPriority
     ? new Map(reasoning.victims.map((victim) => [victim.id, victim.priority])) : null, [complete, reasoning, showPriority])
+  const allocations = useMemo(() => plan && showAllocation ? allocationMarks(plan) : null, [plan, showAllocation])
   const focusId = focus && focus.scenario_id === scenario?.id && focus.revision === simulation.revision ? focus.id : null
   const selectedReason = complete && selection && (selection.type === 'victim'
     ? reasoning.victims.find((victim) => victim.id === selection.value.id)
@@ -183,7 +189,8 @@ export default function SimulationViewport({
       className="simulation-viewport interactive-viewport">
       <SimulationToolbar live={live} fullscreen={fullscreen} onFullscreen={onFullscreen}
         ready={ready && city.status === 'ready'} controller={controller} network={network} onNetwork={setNetwork} zoom={zoom}
-        canShowPriority={complete} showPriority={showPriority} setShowPriority={setShowPriority} />
+        canShowPriority={complete} showPriority={showPriority} setShowPriority={setShowPriority}
+        canShowAllocation={Boolean(plan)} showAllocation={showAllocation} setShowAllocation={setShowAllocation} />
       {live && scenario && <EnvironmentTools mode={mode} onMode={changeMode}
         severity={severity} onSeverity={setSeverity} busy={simulation.busy || !simulation.ready} />}
       <div className="city-frame">
@@ -196,9 +203,10 @@ export default function SimulationViewport({
         )}
         {city.data && <CityCanvas city={city.data} roadNetwork={network} reducedMotion={reducedMotion}
           controller={controller} onHover={setHovered} onSelect={setSelection} onZoom={setZoom} onReady={setReady}
-          scenario={scenario} mode={mode} onEdit={edit} priorities={priorities} focusId={focusId} />}
+          scenario={scenario} mode={mode} onEdit={edit} priorities={priorities} allocations={allocations}
+          focusId={focusId} focusType={focus?.type ?? 'victim'} />}
         {city.data && hovered && !selection && mode === 'inspect' && <CityHover entity={hovered} />}
-        {city.data && selection && <CityInspection selection={selection} reasoning={selectedReason} onClear={() => controller.current?.clear()}
+        {city.data && selection && <CityInspection selection={selection} reasoning={selectedReason} plan={plan} onClear={() => controller.current?.clear()}
           onRemove={live ? simulation.removeVictim : undefined} busy={simulation.busy || !simulation.ready} />}
         {city.data && (simulation.error || mode !== 'inspect') && (
           <div className="map-edit-status" role={simulation.error ? 'alert' : 'status'}>
@@ -210,6 +218,12 @@ export default function SimulationViewport({
       </div>
       {priorities && <div className="priority-map-key" aria-label="AI Priority legend">
         {Object.entries(priorityNames).map(([level, name]) => <span data-priority={level} key={level}>{level} {name}</span>)}
+      </div>}
+      {allocations && <div className="priority-map-key" aria-label="Resource Allocation legend">
+        <strong>Planned groups</strong>
+        {[...allocations.vehicles].map(([id, color]) => <span key={id}
+          style={{ color: `#${color.toString(16).padStart(6, '0')}` }}>◆ {id}</span>)}
+        <span>◇ Unassigned</span>
       </div>}
       <MapLegend />
     </Panel>

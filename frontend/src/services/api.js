@@ -74,3 +74,8 @@ export async function getCity(signal) {
 export function requestReasoning(path, signal, expected) {
   return getJson(`/api/ai/${path}`, signal, expected ? 'POST' : 'GET', expected, 10000)
 }
+
+export function requestAllocation(action, signal, body) {
+  const path = action ? `/api/ai/allocation/${action}` : '/api/ai/allocation'
+  return getJson(path, signal, body ? 'POST' : 'GET', body, 30000)
+}

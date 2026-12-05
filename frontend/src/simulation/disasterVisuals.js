@@ -202,8 +202,9 @@ function victimMarker(item) {
   label.position.set(0, 8)
   const marker = new Container()
   const priority = new Graphics()
-  marker.addChild(priority, shape, label)
-  return { marker, priority, base: project(item.location), type: 'victim', value: item, anchor: null, radius: 7.5 }
+  const allocation = new Graphics()
+  marker.addChild(priority, shape, label, allocation)
+  return { marker, priority, allocation, base: project(item.location), type: 'victim', value: item, anchor: null, radius: 7.5 }
 }
 
 const priorityColors = { P1: 0xff5367, P2: 0xff924d, P3: 0xffd063, P4: 0x74e0ba }
@@ -328,6 +329,16 @@ export function createDisasterVisuals({ terrain, damage, markers, city, roads, i
           item.priority.circle(0, 0, 10.7).stroke({ color, width: 2.1 })
           item.priority.circle(0, -10.8, 2.5).fill(color).stroke({ color: 0x102333, width: 0.7 })
         }
+      }
+    },
+    setAllocation(allocations) {
+      for (const item of victims) {
+        item.allocation.clear()
+        const color = allocations?.get(item.value.id)
+        if (color === undefined) continue
+        const mark = item.allocation.poly([8, 5, 11, 2, 14, 5, 11, 8], true)
+        if (color) mark.fill(color).stroke({ color: 0x142536, width: 0.9 })
+        else mark.fill(0x142536).stroke({ color: 0xb2bec9, width: 1.05 })
       }
     },
     frame(time, age) {

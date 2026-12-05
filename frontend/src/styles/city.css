@@ -111,3 +111,9 @@
   .command-center[data-fullscreen="true"] .interactive-viewport .city-frame { min-height: 0; }
   .city-inspection { top: auto; bottom: 0.35rem; }
 }
+.simulation-toolbar .allocation-overlay-toggle { gap: 0.28rem; }
+.simulation-toolbar .allocation-overlay-toggle[aria-pressed="true"] {
+  background: #124756;
+  border-color: #58afbf;
+  color: #e2fcff;
+}

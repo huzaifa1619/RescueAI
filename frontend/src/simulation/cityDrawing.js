@@ -241,6 +241,7 @@ export function drawCity(world, city) {
   const structures = new Container({ sortableChildren: true, label: 'Buildings and vehicles' })
   const network = new Container()
   const selection = new Graphics()
+  const allocationHighlights = new Graphics()
   const labels = new Container()
   const hospitalStatusLabels = new Container({ label: 'Hospital status' })
   labels.addChild(hospitalStatusLabels)
@@ -249,7 +250,7 @@ export function drawCity(world, city) {
   const disasterEffects = new Container({ label: 'Disaster effects' })
   const rescueRoutes = new Container({ label: 'Rescue routes' })
   world.addChild(base, hazardGround, shadows, rescueRoutes, structures,
-    disasterEffects, network, selection, labels, victimMarkers)
+    disasterEffects, network, allocationHighlights, selection, labels, victimMarkers)
 
   const nodes = new Map(city.graph.nodes.map((node) => [node.id, node]))
   const xs = city.graph.nodes.map(({ location }) => location.x)
@@ -443,6 +444,27 @@ export function drawCity(world, city) {
 
   return {
     bounds, hit, highlight, roadAt, describe, effects,
+    findEntity(type, id) {
+      return type === 'victim' ? effects.findVictim(id) : labeled.find((item) => item.type === type && item.value.id === id)
+    },
+    setAllocation(allocation) {
+      effects.setAllocation(allocation?.victims)
+      allocationHighlights.clear()
+      if (!allocation) return
+      for (const car of cars) {
+        const color = allocation.vehicles.get(car.value.id)
+        if (color) allocationHighlights.poly(car.outline.flatMap(({ x, y }) => [x, y]), true).stroke({ color, width: 1.65 })
+      }
+      for (const site of signs) {
+        const colors = allocation.hospitals.get(site.value.id)
+        if (!colors?.length) continue
+        allocationHighlights.poly(site.roof.flatMap(({ x, y }) => [x, y]), true).stroke({ color: colors[0], width: 1.6 })
+        const x = site.badge?.left ?? site.anchor.x
+        const y = (site.badge?.top ?? site.anchor.y) - 3
+        colors.forEach((color, index) =>
+          allocationHighlights.circle(x + index * 4.1, y, 1.65).fill(color).stroke({ color: 0x152632, width: 0.55 }))
+      }
+    },
     cacheStatic(scale) {
       const useCache = scale <= 2.5
       if (cached === useCache) return

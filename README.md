@@ -58,6 +58,8 @@ Open **Disaster Control** to generate an earthquake, flood, or fire. Set the int
 
 With a scenario active, open **AI Analytics** and select **Run Inference**. Inspect the priority queue, supporting facts, and rule trace, or choose **Step-by-Step Reasoning** to replay the trace. Select a victim to focus the city map and enable **AI Priority** in Live Simulation. [Reasoning API](docs/ARCHITECTURE.md#reasoning-api-and-synchronization)
 
+Open **Rescue Teams** to generate a single-wave rescue proposal or compare the three CSP solver modes. Inspect assigned and unassigned victims, planned seats, and projected hospital beds. **Accept Plan** makes the proposal available for future routing. Open **CSP & Allocation** in AI Analytics to inspect domains and replay the search. [Allocation API](docs/ARCHITECTURE.md#allocation-api-and-routing-handoff)
+
 ## API endpoints
 
 | Method and path | Purpose |

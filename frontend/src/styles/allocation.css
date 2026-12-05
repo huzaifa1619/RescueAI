@@ -1,0 +1,198 @@
+.allocation-page, .allocation-workspace, .allocation-panel { min-width: 0; }
+.allocation-workspace { display: grid; gap: var(--command-gap); }
+.allocation-heading, .allocation-controls, .allocation-tabs, .allocation-actions, .allocation-card-title,
+.allocation-pagination, .allocation-plan-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.allocation-heading { justify-content: space-between; }
+.allocation-controls, .allocation-pagination, .allocation-plan-outcome {
+  padding: 0.65rem 0.8rem;
+  color: #bcd2e2;
+  font-size: 0.82rem;
+}
+.allocation-controls label { display: grid; gap: 0.24rem; min-width: 0; color: #b8d2e3; }
+.allocation-controls select {
+  max-width: 100%;
+  padding: 0.4rem 1.75rem 0.4rem 0.52rem;
+  color: #e8f5fd;
+  border: 1px solid #365a70;
+  background-color: #0c2131;
+  border-radius: 0.32rem;
+}
+.allocation-controls:has(label) { align-items: flex-end; }
+.allocation-tabs .command-button { min-height: 2rem; font-size: 0.8rem; }
+.allocation-tabs .command-button[aria-pressed="true"] { background: #133e50; border-color: #58afbf; color: #e2fcff; }
+.allocation-primary.command-button {
+  color: #071e28;
+  background: #74ddec;
+  border-color: #94e9f4;
+  font-weight: 700;
+}
+.allocation-primary.command-button:not(:disabled):hover { background: #a6edf3; color: #081e27; }
+.allocation-actions .command-button, .allocation-table .command-button { gap: 0.32rem; }
+.allocation-metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.48rem;
+  padding: 0.66rem 0.8rem 0.18rem;
+}
+.allocation-metrics > div {
+  min-width: 0;
+  padding: 0.56rem 0.63rem;
+  border: 1px solid #274657;
+  border-radius: 0.36rem;
+  background: #102738;
+}
+.allocation-metrics dt, .allocation-stats dt { color: #b7cfde; font-size: 0.74rem; }
+.allocation-metrics dd {
+  margin-top: 0.16rem;
+  font-size: clamp(0.91rem, 1.35vw, 1.22rem);
+  font-weight: 700;
+  color: #b8f3fb;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.allocation-status, .allocation-note, .allocation-error, .allocation-empty {
+  padding: 0.58rem 0.8rem;
+  color: #b6cddc;
+  font-size: 0.82rem;
+}
+.allocation-status { border-top: 1px solid #284657; background: #112435; }
+.allocation-empty a, .allocation-note a, .allocation-page .empty-state a { color: #8be7f3; text-decoration: underline; }
+.allocation-error { color: #ffd4d9; border-top: 1px solid #885965; background: #301e2b; }
+.allocation-plan-outcome { border-top: 1px solid #284657; }
+.allocation-plan-outcome details { flex-basis: 100%; }
+.allocation-plan-outcome summary { cursor: pointer; color: #d4e6ee; }
+.allocation-resource-grid, .allocation-evidence-grid, .allocation-domain-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--command-gap);
+  align-items: start;
+}
+.allocation-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.48rem;
+  padding: 0.67rem;
+}
+.allocation-resource-card, .allocation-evidence {
+  min-width: 0;
+  display: grid;
+  gap: 0.38rem;
+  padding: 0.59rem 0.65rem;
+  border: 1px solid #2b4b60;
+  border-radius: 0.4rem;
+  background: #122737;
+  color: #c6dbe7;
+  font-size: 0.81rem;
+}
+.allocation-card-title { justify-content: space-between; }
+.allocation-card-title h3, .allocation-evidence h3, .allocation-evidence h4, .allocation-chart h3 {
+  color: #ddf2f9;
+  font-weight: 700;
+}
+.allocation-badge {
+  width: fit-content;
+  padding: 0.13rem 0.43rem;
+  border: 1px solid #4c6b82;
+  border-radius: 0.28rem;
+  color: #b2e5f0;
+  background: #183449;
+  font-size: 0.69rem;
+  font-weight: 680;
+  text-transform: capitalize;
+}
+.allocation-badge[data-tone="ready"] { color: #98e4ce; border-color: #396a60; background: #163b39; }
+.allocation-badge[data-tone="danger"] { color: #ffafb6; border-color: #825561; background: #402937; }
+.allocation-badge[data-tone="caution"] { color: #ffda91; border-color: #795f43; background: #392d2d; }
+.allocation-badge[data-tone="muted"] { color: #bdc9d4; border-color: #4b6171; background: #233441; }
+.allocation-resource-facts { display: grid; gap: 0.16rem; }
+.allocation-resource-facts > div, .allocation-counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+.allocation-resource-facts dt { color: #a8c4d6; }
+.allocation-resource-facts dd { text-align: right; font-variant-numeric: tabular-nums; }
+.allocation-capacity { width: 100%; height: 0.43rem; border: 0; appearance: none; background: #294958; border-radius: 1rem; }
+.allocation-capacity::-webkit-progress-bar { background: #294958; border-radius: 1rem; }
+.allocation-capacity::-webkit-progress-value { background: #62cadc; border-radius: 1rem; }
+.allocation-capacity::-moz-progress-bar { background: #62cadc; border-radius: 1rem; }
+.allocation-tags { display: flex; flex-wrap: wrap; gap: 0.27rem; }
+.allocation-tags li {
+  overflow-wrap: anywhere;
+  border: 1px solid #35586a;
+  border-radius: 0.27rem;
+  color: #c5e9ef;
+  padding: 0.1rem 0.33rem;
+  font-size: 0.74rem;
+}
+.allocation-resource-card .allocation-actions .command-button { min-height: 1.75rem; padding: 0.18rem 0.37rem; font-size: 0.73rem; }
+.allocation-check-list { display: grid; gap: 0.18rem; margin-top: 0.29rem; }
+.allocation-check-list [data-check="pass"] { color: #a3e1cf; }
+.allocation-check-list [data-check="fail"] { color: #f3b1b7; }
+.allocation-dialog .reason-proof > li { overflow-wrap: anywhere; }
+.allocation-dialog .allocation-actions { margin-top: 0.57rem; }
+.allocation-table-wrap { overflow-x: auto; }
+.allocation-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.allocation-table th, .allocation-table td { text-align: left; padding: 0.47rem 0.7rem; border-top: 1px solid #25495d; }
+.allocation-table thead th { color: #b1cfdf; background: #12283a; font-size: 0.76rem; }
+.allocation-table tbody th { color: #d4eaf3; font-weight: 670; }
+.allocation-table tbody tr:nth-child(even) { background: #142839; }
+.allocation-table .command-button { min-height: 1.7rem; padding: 0.17rem 0.37rem; font-size: 0.74rem; white-space: nowrap; }
+.allocation-pagination { justify-content: flex-end; border-top: 1px solid #284657; }
+.allocation-comparison-table { min-width: 39rem; }
+.allocation-chart { display: grid; gap: 0.43rem; padding: 0.4rem 0.8rem 0.72rem; font-size: 0.81rem; color: #c1d9e5; }
+.allocation-chart-row { display: grid; grid-template-columns: minmax(7rem, 15rem) minmax(2rem, 1fr) 3.2rem; gap: 0.6rem; align-items: center; }
+.allocation-chart-row strong { text-align: end; font-variant-numeric: tabular-nums; }
+.allocation-definition-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; padding: 0.65rem; }
+.allocation-definition-list > li {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #2b4b60;
+  border-radius: 0.35rem;
+  background: #122737;
+  font-size: 0.81rem;
+  color: #c8dce8;
+}
+.allocation-definition-list p, .allocation-definition-list small { display: block; margin-top: 0.28rem; }
+.allocation-definition-list small, .allocation-subtle { color: #a8c4d7; }
+.allocation-domain-results { padding: 0.22rem 0.7rem 0.7rem; }
+.allocation-domain-rejections > li { padding: 0.31rem 0; border-top: 1px solid #2b4b60; }
+.allocation-stats { display: flex; flex-wrap: wrap; gap: 0.55rem 1.35rem; padding: 0.58rem 0.8rem; border-top: 1px solid #284657; }
+.allocation-stats dd { font-size: 0.95rem; font-weight: 700; color: #dcf5fa; }
+.allocation-replay { display: grid; gap: 0.55rem; padding: 0.33rem 0.8rem 0.8rem; }
+.allocation-replay-intro { display: grid; gap: 0.24rem; font-size: 0.87rem; color: #c9e2ee; }
+.allocation-replay-heading { color: #def5fc; font-weight: 750; }
+.allocation-evidence-grid { gap: 0.46rem; align-items: stretch; }
+.allocation-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.35rem, 1fr)); gap: 0.2rem 0.52rem; }
+.allocation-counts > div { padding: 0.16rem 0.25rem; background: #193445; border-radius: 0.2rem; }
+
+@media (max-width: 1050px) {
+  .allocation-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .allocation-resource-grid, .allocation-definition-list, .allocation-domain-results { grid-template-columns: minmax(0, 1fr); }
+  .allocation-table-wrap:has(.allocation-table-actions) { overflow: visible; }
+  .allocation-table:has(.allocation-table-actions) thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .allocation-table:has(.allocation-table-actions), .allocation-table:has(.allocation-table-actions) tbody { display: block; }
+  .allocation-table:has(.allocation-table-actions) tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0.39rem 0.58rem; border-top: 1px solid #25495d; }
+  .allocation-table:has(.allocation-table-actions) tbody :is(td, th) { display: block; min-width: 0; padding: 0.21rem 0.32rem; border: 0; }
+  .allocation-table:has(.allocation-table-actions) tbody th, .allocation-table-actions { grid-column: 1 / -1; }
+  .allocation-table:has(.allocation-table-actions) td[data-label]::before {
+    display: block; content: attr(data-label); color: #aac5d6; font-size: 0.71rem;
+  }
+}
+@media (max-width: 450px) {
+  .allocation-metrics, .allocation-evidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .allocation-evidence-grid { grid-template-columns: minmax(0, 1fr); }
+  .allocation-chart-row { grid-template-columns: 7rem minmax(0, 1fr) 2.4rem; gap: 0.26rem; }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestReasoning } from '../services/api.js'
 
-export function useReasoning({ scenario, revision, ready, busy, refresh }, connectionStatus) {
+export function useReasoning({ scenario, revision, ready, busy, refresh }, connectionStatus, reasoningEvent) {
   const [cached, setCached] = useState(null)
   const [preview, setPreview] = useState(null)
   const [request, setRequest] = useState(null)
@@ -32,7 +32,7 @@ export function useReasoning({ scenario, revision, ready, busy, refresh }, conne
       cancelAnimationFrame(frame)
       controller.abort()
     }
-  }, [id, revision, ready, online, refresh])
+  }, [id, revision, ready, online, refresh, reasoningEvent])
 
   useEffect(() => () => current.current?.abort(), [])
 

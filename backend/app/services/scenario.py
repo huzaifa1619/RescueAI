@@ -47,6 +47,7 @@ class ScenarioStore:
         self.lock = Lock()
         self.base_hospitals = self.hospital_availability(ScenarioConfig())
         self.snapshot = ScenarioSnapshot(hospitals=self.base_hospitals)
+        self.allocation_plan_id: str | None = None
         self.next_victim = 1
 
     def read(self) -> ScenarioSnapshot:
@@ -64,6 +65,10 @@ class ScenarioStore:
         )
 
     def publish(self, scenario: Scenario | None, *events: EnvironmentEvent) -> ScenarioSnapshot:
+        if self.allocation_plan_id is not None:
+            events = (*events, self.event("Rescue plan invalidated by a scenario change.", "warning",
+                                          category="CSP Allocation"))
+            self.allocation_plan_id = None
         self.snapshot = ScenarioSnapshot(
             revision=self.snapshot.revision + 1,
             scenario=scenario, events=(*reversed(events), *self.snapshot.events),
@@ -75,6 +80,16 @@ class ScenarioStore:
         with self.lock:
             if self.snapshot.revision != revision or self.snapshot.scenario is None:
                 return False
+            self.snapshot = self.snapshot.model_copy(update={
+                "events": (*reversed(events), *self.snapshot.events),
+            })
+            return True
+
+    def record_allocation(self, revision: int, plan_id: str | None, events: tuple[EnvironmentEvent, ...]) -> bool:
+        with self.lock:
+            if self.snapshot.revision != revision or self.snapshot.scenario is None:
+                return False
+            self.allocation_plan_id = plan_id
             self.snapshot = self.snapshot.model_copy(update={
                 "events": (*reversed(events), *self.snapshot.events),
             })

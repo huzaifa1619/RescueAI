@@ -55,7 +55,7 @@ class ReasoningService:
         self.lock = Lock()
         self.result: ReasoningResult | None = None
 
-    def current(self) -> ReasoningState:
+    def current(self, *, include_observed: bool = True) -> ReasoningState:
         with self.lock:
             snapshot = self.store.read()
             scenario_id = snapshot.scenario.id if snapshot.scenario else None
@@ -65,7 +65,7 @@ class ReasoningService:
             return ReasoningState(scenario_id=scenario_id, revision=snapshot.revision, result=result,
                                   status=result.status if result else "required" if scenario_id else "no_scenario",
                                   observed=observed_facts(self.store.city, snapshot.scenario)
-                                  if snapshot.scenario and result is None else ())
+                                  if include_observed and snapshot.scenario and result is None else ())
 
     def run(self, request: ReasonRequest) -> ReasoningResult:
         with self.lock:

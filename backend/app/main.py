@@ -3,11 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.ai.reasoning_service import ReasoningService
+from app.api.allocation import router as allocation_router
 from app.api.city import router as city_router
 from app.api.reasoning import router as reasoning_router
 from app.api.scenario import router as scenario_router
 from app.api.status import router
 from app.core.config import load_settings
+from app.services.allocation import AllocationService
 from app.services.scenario import ScenarioError, ScenarioStore
 
 
@@ -17,6 +19,7 @@ def create_app() -> FastAPI:
     application.state.settings = settings
     application.state.scenarios = ScenarioStore()
     application.state.reasoning = ReasoningService(application.state.scenarios, settings.reasoning_max_passes)
+    application.state.allocation = AllocationService(application.state.scenarios, application.state.reasoning)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.frontend_origins,
@@ -27,6 +30,7 @@ def create_app() -> FastAPI:
     application.include_router(city_router)
     application.include_router(scenario_router)
     application.include_router(reasoning_router)
+    application.include_router(allocation_router)
     application.add_exception_handler(ScenarioError, scenario_error)
     return application
 

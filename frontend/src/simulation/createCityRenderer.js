@@ -57,6 +57,7 @@ export async function createCityRenderer({
   let cameraPosition = { x: 0, y: 0 }
   let showNetwork = false
   let priorityMarkers = null
+  let allocationMarkers = null
 
   const camera = createCamera(scene.bounds, (view, x, y, fit) => {
     world.scale.set(view.scale)
@@ -224,14 +225,14 @@ export async function createCityRenderer({
     zoomOut: () => camera.zoom(0.8),
     fit: () => camera.fit(),
     clear: () => select(null),
-    focusVictim(id) {
-      const item = scene.effects.findVictim(id)
+    focusEntity(type, id) {
+      const item = scene.findEntity(type, id)
       if (item) {
         select(item)
-        camera.focus(item.base)
+        camera.focus(item.base ?? item.anchor)
       }
     },
-    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit, priorities }) {
+    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit, priorities, allocations }) {
       edit = onEdit
       if (editMode !== mode) {
         editMode = mode
@@ -243,6 +244,7 @@ export async function createCityRenderer({
       const motionChanged = reduceMotion !== reducedMotion
       const networkChanged = showNetwork !== roadNetwork
       const priorityChanged = priorityMarkers !== priorities
+      const allocationChanged = allocationMarkers !== allocations
       if (scenarioChanged) {
         scenario = currentScenario
         scene.setScenario(scenario, camera.scale)
@@ -255,12 +257,16 @@ export async function createCityRenderer({
         priorityMarkers = priorities
         scene.effects.setPriorities(priorities)
       }
+      if (allocationChanged || scenarioChanged) {
+        allocationMarkers = allocations
+        scene.setAllocation(allocations)
+      }
       reduceMotion = reducedMotion
       if (newIncident || motionChanged) updateMotion()
       showNetwork = roadNetwork
       scene.showNetwork(roadNetwork)
       if (!roadNetwork && active?.type === 'node') select(null)
-      else if (scenarioChanged || networkChanged || priorityChanged) app.render()
+      else if (scenarioChanged || networkChanged || priorityChanged || allocationChanged) app.render()
     },
     destroy() {
       camera.stop()

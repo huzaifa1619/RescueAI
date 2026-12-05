@@ -51,10 +51,39 @@ export function CityHover({ entity }) {
   )
 }
 
-export default function CityInspection({ selection, onClear, onRemove, busy, reasoning }) {
+function PlannedAllocation({ type, id, plan }) {
+  if (!plan) return null
+  let details
+  if (type === 'victim') {
+    const assignment = plan.assignments.find(({ victim_id }) => victim_id === id)
+    const unassigned = plan.unassigned.find(({ victim_id }) => victim_id === id)
+    if (assignment) details = <p>{assignment.priority} · {assignment.ambulance_id} to {assignment.hospital_id}</p>
+    else if (unassigned) details = <p>Unassigned · {unassigned.reason}</p>
+  } else if (type === 'vehicle') {
+    const vehicle = plan.vehicles.find((item) => item.id === id)
+    if (vehicle) details = vehicle.hospital_id ? <>
+      <p>{vehicle.victim_ids.length} of {vehicle.capacity} seats planned · {vehicle.hospital_id}</p>
+      <p>{vehicle.victim_ids.join(', ')}</p>
+    </> : <p>{vehicle.available ? 'Available · No assignment' : 'Unavailable'}</p>
+  } else if (type === 'hospital') {
+    const hospital = plan.hospitals.find((item) => item.id === id)
+    if (hospital) details = <>
+      <p>{hospital.planned_arrivals} planned arrivals · {hospital.projected_remaining} projected beds</p>
+      {hospital.ambulance_ids.length > 0 && <p>{hospital.ambulance_ids.join(', ')}</p>}
+    </>
+  }
+  if (!details) return null
+  return <div className="city-ai-explanation city-allocation-details">
+    <strong>{plan.accepted_at ? 'Accepted allocation' : 'Proposed allocation'}</strong>
+    {details}
+  </div>
+}
+
+export default function CityInspection({ selection, onClear, onRemove, busy, reasoning, plan }) {
   const { type, value } = selection
+  const showPlan = plan && ['victim', 'vehicle', 'hospital'].includes(type)
   return (
-    <aside className="city-inspection" data-reasoning={Boolean(reasoning)} aria-label="Selected entity">
+    <aside className="city-inspection" data-reasoning={Boolean(reasoning || showPlan)} aria-label="Selected entity">
       <div className="city-inspection-heading">
         <span>{labels[type]} · {value.id}</span>
         <button type="button" className="icon-button" aria-label="Clear selection" onClick={onClear}>
@@ -76,6 +105,7 @@ export default function CityInspection({ selection, onClear, onRemove, busy, rea
         {reasoning.accessibility_warning && <p>{reasoning.accessibility_warning}</p>}
         <p>Rules · {reasoning.rule_ids.join(', ')}</p>
       </div>}
+      {showPlan && <PlannedAllocation type={type} id={value.id} plan={plan} />}
       {type === 'victim' && onRemove && (
         <button className="command-button remove-victim" type="button" disabled={busy}
           onClick={() => onRemove(value.id)}>Remove victim</button>

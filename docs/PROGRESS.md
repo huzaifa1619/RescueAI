@@ -167,3 +167,47 @@ The requested screenshots, mobile evidence, performance JSON, and a five-frame t
 - Browser rendering measurements use SwiftShader software rendering. Physical GPU performance remains unmeasured.
 
 See [the architecture notes](ARCHITECTURE.md#ai-engine-responsibilities) for supported predicates, rule definitions, the API, the worked inference example, and the resource-allocation handoff.
+
+## Module 05 · Constraint Satisfaction and Resource Allocation
+
+**COMPLETED — REVIEWED AND APPROVED**
+
+The project owner approved Module 05 for finalization on December 6, 2026. H01 shows zero configured beds in the fire verification because the test explicitly sets `hospital_capacity.H01` to zero. The card shows that scenario value and lists effective beds separately.
+
+The working tree is based on the approved Module 04 checkpoint `3b6b8719ed1741077ff70d9c6efdba8150a36f2f`. The CSP solver implements backtracking, dynamic constraint evaluation, MRV, degree tie-breaking, and safe lexicographic pruning. It plans one dispatch wave under C01–C10. FastAPI exposes plan, comparison, constraint, trace, acceptance, and clearing endpoints. The React application adds the Rescue Teams planning view, CSP explorers and recorded replay, and a selectable Live Simulation overlay. The System & Environment Log includes the CSP Allocation category.
+
+### Measured verification
+
+- All 73 backend tests passed. The 28 new cases include exhaustive small oracles, resource restoration, constraint filtering in disconnected regions, bounded search, plan lifecycle, and a concurrent-edit test that rejects an obsolete solver result.
+- Frontend lint and production build passed. All six prior browser suites passed, covering the command center, city environment, simulation, event log, request recovery, and Module 04 inference. The shell suite checks the new Rescue Teams standby controls in place of the former placeholder.
+- The Module 05 browser suite passed across all three maximum-load scenarios with 30 victims and 20 road closures. It checked assigned and unassigned explanations, both capacity displays, solver selection and comparison, constraints and domains, recorded backtracking and heuristic events, map focus, the combined overlays, event filtering, fullscreen, mobile width, reduced motion, acceptance and clearing, road-edit invalidation, reset, and backend recovery. It compared scenario and city responses to confirm there was no rescue execution.
+- The original Windows launcher passed from outside the project on ports 8000 and 5173. It opened two server terminals and the browser, and Chrome rendered Rescue City and fetched the allocation constraints with correct CORS. Occupied-port detection and the missing virtual environment check passed.
+
+| Maximum-load browser case | Solver | Assigned | Unassigned | Nodes | Search time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Earthquake, seed 712 | Standard | 8 | 22 | 11 | 13.44 ms |
+| Flood, seed 654 | MRV | 10 | 20 | 25 | 67.80 ms |
+| Fire, seed 981 | MRV and degree | 8 | 22 | 22 | 20.98 ms |
+
+Each case proved its objective optimal. The measured **Compare Solvers** run used the fire scenario at revision 3. All modes proved the objective `(8, 0, 0, 0)`, and the existing proposal stayed intact.
+
+| Mode | Search time | Nodes | Dynamic constraint checks |
+| --- | ---: | ---: | ---: |
+| Standard | 30.93 ms | 14 | 2,172 |
+| MRV | 11.39 ms | 22 | 4,056 |
+| MRV and degree | 40.45 ms | 22 | 4,056 |
+
+Times measure the Python search in this run, excluding reasoning and network time. Screenshots, replay GIF, and measurement JSON are in the ignored `.verification/` folder under `module-05-*`.
+
+### Manual acceptance
+
+1. Generate a scenario and solve from **Rescue Teams**. Check the priority breakdown, assignment explanations, unassigned reasons, vehicle destinations, and actual versus projected beds.
+2. Compare modes and inspect **CSP & Allocation** in AI Analytics. Replay a variable selection and a backtrack. Check the remaining seats and beds before and after the undo.
+3. Focus a victim, ambulance, or hospital in Live Simulation. Toggle **Resource Allocation** alongside the priority and road overlays. Open the expanded log and select **CSP Allocation**.
+4. Accept a proposal and inspect unchanged actual capacity and stationary ambulances. Change a road or victim and confirm the plan invalidates. Generate and clear a replacement plan, then reset the scenario.
+
+### Boundaries and files
+
+The module plans one wave per ambulance and stores proposals in memory. It checks open-road components and defers route order and travel optimization to Module 06. Results ending at the node limit are feasible incumbents. Trace retention can truncate the playback, while counters continue to describe the full bounded search.
+
+The new solver, adapter, API, typed plan models, allocation service, and tests are in `backend/`. The new allocation workspace, replay, hook, and overlay are in `frontend/src/`. Integration changes connect the existing reasoning service, scenario events, Rescue Teams, AI Analytics, and Live Simulation. [CSP design and routing interface](ARCHITECTURE.md#constraint-satisfaction-and-resource-allocation)

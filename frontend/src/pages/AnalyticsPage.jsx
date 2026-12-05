@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Activity, Play, StepForward } from 'lucide-react'
-import { Link, useOutletContext } from 'react-router'
+import { Link, useLocation, useOutletContext } from 'react-router'
+import AllocationWorkspace from '../components/allocation/AllocationWorkspace.jsx'
 import { PageHeader } from '../components/command/DashboardPanels.jsx'
 import Panel from '../components/command/Panel.jsx'
 import { InferenceTrace, KnowledgeBase, WorkingMemory } from '../components/reasoning/EvidenceExplorers.jsx'
@@ -8,12 +9,14 @@ import { ReasoningOverview, ResourceEligibility, VictimQueue } from '../componen
 import SemanticExplorer from '../components/reasoning/SemanticExplorer.jsx'
 import { requestReasoning } from '../services/api.js'
 
-const tabs = ['Overview', 'Knowledge Base', 'Working Memory', 'Inference Trace', 'Semantic Network']
+const allocationTab = 'CSP & Allocation'
+const tabs = ['Overview', 'Knowledge Base', 'Working Memory', 'Inference Trace', 'Semantic Network', allocationTab]
 
 export default function AnalyticsPage() {
-  const { reasoning, simulation, connection } = useOutletContext()
+  const { reasoning, simulation, connection, allocation } = useOutletContext()
+  const allocationSection = useLocation().state?.allocationSection
   const { result, pending, error, canRun, run } = reasoning
-  const [tab, setTab] = useState('Overview')
+  const [tab, setTab] = useState(allocationSection ? allocationTab : 'Overview')
   const [mode, setMode] = useState('history')
   const [rules, setRules] = useState(null)
   const [rulesError, setRulesError] = useState('')
@@ -57,19 +60,19 @@ export default function AnalyticsPage() {
     <div className="command-page reasoning-page">
       <div className="reason-header">
         <PageHeader title="AI Analytics">Explainable priorities and resource eligibility for the current scenario.</PageHeader>
-        <div className="reason-run-actions">
+        {tab !== allocationTab && <div className="reason-run-actions">
           <button className="command-button reason-run" type="button" disabled={!canRun} onClick={async () => {
             if (await run()) setTab('Overview')
           }}><Play size={16} /> Run Inference</button>
           <button className="command-button" type="button" disabled={!result && !canRun}
             onClick={replay}><StepForward size={16} /> Step-by-Step Reasoning</button>
-        </div>
+        </div>}
       </div>
-      <p role="status" className="reason-status" data-complete={complete}><Activity size={15} />{message}
+      {tab !== allocationTab && <p role="status" className="reason-status" data-complete={complete}><Activity size={15} />{message}
         {simulation.ready && !id && <Link to="/disaster-control">Open Disaster Control</Link>}
-      </p>
-      {error && <p role="alert" className="reason-status reason-error">{error}</p>}
-      <div className="reason-tabs" role="group" aria-label="Reasoning sections">
+      </p>}
+      {error && tab !== allocationTab && <p role="alert" className="reason-status reason-error">{error}</p>}
+      <div className="reason-tabs" role="group" aria-label="Analytics sections">
         {tabs.map((name) => <button type="button" key={name} className="command-button" aria-pressed={tab === name}
           onClick={() => setTab(name)}>{name}</button>)}
       </div>
@@ -91,7 +94,8 @@ export default function AnalyticsPage() {
         observed={observations} inferred={result?.inferred ?? []} />}
       {tab === 'Inference Trace' && result && <InferenceTrace key={result.revision} result={result} mode={mode} setMode={setMode} />}
       {tab === 'Semantic Network' && result && <SemanticExplorer key={result.revision} network={result.network} />}
-      {!result && tab !== 'Overview' && tab !== 'Knowledge Base' && (tab !== 'Working Memory' || !observations) && (
+      {tab === allocationTab && <AllocationWorkspace allocation={allocation} initialSection={allocationSection} />}
+      {!result && tab !== 'Overview' && tab !== 'Knowledge Base' && tab !== allocationTab && (tab !== 'Working Memory' || !observations) && (
         <Panel title={tab}><p className="reason-empty">Run inference to inspect this scenario.</p></Panel>
       )}
     </div>
