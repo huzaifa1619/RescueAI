@@ -147,6 +147,9 @@
 .allocation-table tbody th { color: #d4eaf3; font-weight: 670; }
 .allocation-table tbody tr:nth-child(even) { background: #142839; }
 .allocation-table .command-button { min-height: 1.7rem; padding: 0.17rem 0.37rem; font-size: 0.74rem; white-space: nowrap; }
+.route-panel details > :is(dl, p, div, details) { margin-top: 0.65rem; }
+.route-panel summary { color: #a4e8f1; cursor: pointer; }
+.route-panel caption { color: #b1cfdf; padding: 0.35rem; text-align: left; }
 .allocation-pagination { justify-content: flex-end; border-top: 1px solid #284657; }
 .allocation-comparison-table { min-width: 39rem; }
 .allocation-chart { display: grid; gap: 0.43rem; padding: 0.4rem 0.8rem 0.72rem; font-size: 0.81rem; color: #c1d9e5; }

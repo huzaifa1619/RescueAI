@@ -117,3 +117,22 @@
   border-color: #58afbf;
   color: #e2fcff;
 }
+.route-map-key label { display: flex; align-items: center; gap: 0.32rem; }
+.route-map-key select {
+  padding: 0.18rem 0.25rem;
+  border: 1px solid #385f73;
+  border-radius: 0.28rem;
+  background: #12283a;
+  color: #e2fcff;
+  font: inherit;
+}
+.route-map-key .route-map-color { color: var(--route-color); }
+.route-map-color::before {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.14rem;
+  margin-right: 0.25rem;
+  vertical-align: middle;
+  background: currentColor;
+  content: '';
+}

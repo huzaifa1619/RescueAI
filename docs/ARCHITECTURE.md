@@ -60,7 +60,7 @@ The queue takes the highest applicable urgency. Ties favor danger, injury severi
 | --- | --- |
 | Medical priority | The rule-derived urgency of a waiting victim. Hazard exposure can raise urgency. A disconnected access node carries a separate warning. |
 | Operational eligibility | A hospital can receive victims when it accepts rescues and has effective beds. An available ambulance is a dispatch candidate with a known carrying capacity. Both are candidate classifications. |
-| Route feasibility | Travel from a specific origin to a destination through the current open-road graph. Module 04 reports component-level isolation. Route validation and optimization belong to Module 06. |
+| Route feasibility | Module 06 searches the current open-road graph between the assigned ambulance, victims, and hospital. Module 04 reports component-level isolation. |
 | Resource allocation | Selecting concrete victims, vehicles, and destinations subject to resource constraints. This is the responsibility of Module 05. Inference leaves the scenario, vehicle state, and bed counts intact. |
 
 Module 05 consumes ranked victims, effective hospital beds, and ambulance candidates from a complete `ReasoningResult` for the same scenario ID and revision. It joins those records to authoritative city access nodes and current open-road components. The reasoning and allocation modules use the existing Python, Pydantic, and NetworkX stack.
@@ -109,9 +109,26 @@ For a worked example with one seat per ambulance and one bed per hospital, let A
 | `GET /api/ai/allocation/trace` | Current plan ID, revision, retained trace, and truncation flag |
 | `POST /api/ai/allocation/accept` and `/clear` | Update or remove the proposal for the supplied `plan_id`, `scenario_id`, and `revision` |
 
-Module 06 can read an accepted plan from `GET /api/ai/allocation` when the response's plan ID, scenario ID, and revision are current. Each assignment supplies `victim_id`, `ambulance_id`, `hospital_id`, `priority`, and `victim_node`, `ambulance_node`, and `hospital_node`. Group by ambulance and route against the matching `GET /api/scenario` open-road snapshot. One ambulance has one receiving hospital per wave. A future execution model can add explicit wave or trip IDs, with routing accounting for pickup order within each trip.
+Each accepted assignment supplies `victim_id`, `ambulance_id`, `hospital_id`, `priority`, and the three road-access nodes. Module 06 groups assignments by ambulance and uses the matching open-road snapshot. One ambulance has one receiving hospital per wave.
 
 Solving and acceptance leave actual positions, beds, and victim status unchanged. Planned arrivals and projected remaining beds live in the plan. Real edits increment the revision and invalidate the proposal, and the frontend discards revision-mismatched results. Search runs outside the scenario lock, with a final atomic revision check before publication. Comparison counts visited nodes, attempts (including fallback), dynamic constraint evaluations and failures, backtracks, and pruning decisions. Static filtering evidence lives in the domain explorer. Trace truncation does not truncate the search or its counters. No route costs or travel paths are calculated here. The `agents/` package remains reserved for future execution and replanning.
+
+## Intelligent route optimization
+
+The routing service reads the existing undirected graph of 64 intersections and 112 roads, then excludes closed roads using the active scenario. Searches use the stored `travel_cost`. BFS expands a FIFO frontier to minimize edge count and sums the actual weights along its final path. UCS orders its heap by accumulated cost. A* orders by `g + h`, using Euclidean distance in city coordinates times the smallest open-edge cost per unit of geometric distance. Each edge costs at least that scaled distance, so the triangle inequality makes the heuristic consistent and admissible. The scale is zero when no nonzero bound is available. Weighted search skips stale queue entries and uses cost and node ID to break ties deterministically.
+
+Each mission uses the allocated ambulance and hospital, with legs through the victims' existing road-access nodes. The selected algorithm evaluates both pickup orders for two victims. Higher medical priority goes first when feasible. Equal-priority pickups favor lower actual route cost, with victim ID order resolving a tie. Comparison fixes the same graph and ordered stops across all three algorithms. It uses the current route plan's stops when available, otherwise priority and victim ID order. The approved Analytics UI labels these measurements as planning expansions for both pickup-order searches and fixed-order expansions for comparison. Route-cost and edge totals cover complete missions.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/ai/routing` | Current lifecycle status and available plan |
+| `POST /api/ai/routing/solve` | Plan routes for the current accepted allocation with `bfs`, `ucs`, or `astar` |
+| `POST /api/ai/routing/compare` | Compare the same ordered missions without replacing the active plan |
+| `POST /api/ai/routing/accept` and `/clear` | Accept a complete plan or clear a current plan by ID |
+
+Write requests supply `scenario_id`, `revision`, and `allocation_id`. Accept and clear also supply `plan_id`. Routing is ready after allocation acceptance. Generation yields a reviewable, partial, or failed plan. Scenario edits, reset, and allocation replacement or clear invalidate old routes. The scenario lock makes publication and acceptance conditional on the same revision and allocation ID. Live Simulation draws only complete missions on the actual roads, with route colors, pickup markers, isolation, and direction arrows. The event log records planning outcomes and invalidation, and Analytics shows the expanded node order and up to 12 representative weighted queue expansions per leg.
+
+Module 07 can read an accepted plan from `GET /api/ai/routing`, then validate its scenario revision and allocation ID before using its ordered stops, legs, and road IDs. Routing is in-memory and covers one wave per ambulance. Displayed route cost uses graph weights. Execution timing, ambulance movement, victim status changes, and hospital occupancy are outside this planning model.
 
 ## Simulation engine responsibilities
 

@@ -13,7 +13,7 @@ export const routes = [
   { path: '/settings', label: 'Settings', icon: Settings },
 ]
 
-export const MODULE = '05'
+export const MODULE = '06'
 
 export const statistics = [
   { label: 'Total victims', value: '0', icon: Users, tone: 'blue' },

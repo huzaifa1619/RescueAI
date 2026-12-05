@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Ambulance, Camera, Cross, Gauge, GitFork, MapPinned, Maximize, Minimize, Pause, Play, ScanLine, Boxes,
-  RotateCcw, ShieldPlus, SkipForward, TrafficCone, TreePine, TriangleAlert,
+  RotateCcw, Route, ShieldPlus, SkipForward, TrafficCone, TreePine, TriangleAlert,
   UserRound, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import Panel from '../components/command/Panel.jsx'
@@ -9,6 +9,8 @@ import CityCanvas from './CityCanvas.jsx'
 import CityInspection, { CityHover } from './CityInspection.jsx'
 import { priorityNames } from '../components/reasoning/presentation.js'
 import { allocationMarks } from './allocationOverlay.js'
+
+const routeColors = [0x49e5e1, 0xffba67, 0xc9a3ff, 0xa8ee75, 0xff8fb0]
 
 const legendItems = [
   { label: 'Hospital', icon: Cross, tone: 'critical' },
@@ -51,7 +53,8 @@ function MapLegend() {
 }
 
 function SimulationToolbar({ live, fullscreen, onFullscreen, ready, controller, network, onNetwork, zoom,
-  canShowPriority, showPriority, setShowPriority, canShowAllocation, showAllocation, setShowAllocation }) {
+  canShowPriority, showPriority, setShowPriority, canShowAllocation, showAllocation, setShowAllocation,
+  canShowRoutes, showRoutes, setShowRoutes }) {
   const button = useRef(null)
   const fullscreenLabel = fullscreen ? 'Exit fullscreen simulation' : 'Fullscreen simulation'
 
@@ -86,6 +89,11 @@ function SimulationToolbar({ live, fullscreen, onFullscreen, ready, controller, 
       {canShowAllocation && <button type="button" className="icon-button allocation-overlay-toggle"
         aria-pressed={showAllocation} disabled={!ready} onClick={() => setShowAllocation(!showAllocation)}>
         <Boxes size={15} aria-hidden="true" /> Resource Allocation
+      </button>}
+      {live && <button type="button" className="icon-button network-toggle" aria-pressed={canShowRoutes && showRoutes}
+        disabled={!ready || !canShowRoutes} title={canShowRoutes ? undefined : 'Generate a feasible route to show it here'}
+        onClick={() => setShowRoutes(!showRoutes)}>
+        <Route size={15} aria-hidden="true" /> Rescue Routes
       </button>}
       {live && <button className="icon-button viewport-fullscreen" type="button" ref={button}
         aria-label={fullscreenLabel} title={fullscreenLabel} onClick={onFullscreen}>
@@ -133,6 +141,7 @@ function EnvironmentTools({ mode, onMode, severity, onSeverity, busy }) {
 export default function SimulationViewport({
   city, simulation, reducedMotion, live = false, fullscreen = false, onFullscreen, initialMode = 'inspect',
   reasoning, showPriority, setShowPriority, focus, plan, showAllocation, setShowAllocation,
+  routePlan, showRoutes, setShowRoutes, isolateRoute,
 }) {
   const controller = useRef(null)
   const [ready, setReady] = useState(false)
@@ -143,11 +152,18 @@ export default function SimulationViewport({
   const [editing, setEditing] = useState(() => ({ mode: initialMode, scenarioId: simulation.scenario?.id }))
   const [severity, setSeverity] = useState('moderate')
   const [editFeedback, setEditFeedback] = useState(null)
+  const [routeFilter, setRouteFilter] = useState(() => ({ planId: routePlan?.id, ambulance: isolateRoute ?? '' }))
   const scenario = simulation.scenario
   const complete = reasoning?.status === 'complete'
   const priorities = useMemo(() => complete && showPriority
     ? new Map(reasoning.victims.map((victim) => [victim.id, victim.priority])) : null, [complete, reasoning, showPriority])
   const allocations = useMemo(() => plan && showAllocation ? allocationMarks(plan) : null, [plan, showAllocation])
+  const availableRoutes = useMemo(() => routePlan?.missions.flatMap((mission, index) => mission.failure ? [] :
+    [{ ...mission, color: routeColors[index % routeColors.length] }]) ?? [], [routePlan])
+  const isolated = routeFilter.planId === routePlan?.id ? routeFilter.ambulance : ''
+  const visibleRoutes = useMemo(() => showRoutes && availableRoutes.length
+    ? availableRoutes.filter((route) => !isolated || route.ambulance_id === isolated) : null,
+  [availableRoutes, isolated, showRoutes])
   const focusId = focus && focus.scenario_id === scenario?.id && focus.revision === simulation.revision ? focus.id : null
   const selectedReason = complete && selection && (selection.type === 'victim'
     ? reasoning.victims.find((victim) => victim.id === selection.value.id)
@@ -190,7 +206,8 @@ export default function SimulationViewport({
       <SimulationToolbar live={live} fullscreen={fullscreen} onFullscreen={onFullscreen}
         ready={ready && city.status === 'ready'} controller={controller} network={network} onNetwork={setNetwork} zoom={zoom}
         canShowPriority={complete} showPriority={showPriority} setShowPriority={setShowPriority}
-        canShowAllocation={Boolean(plan)} showAllocation={showAllocation} setShowAllocation={setShowAllocation} />
+        canShowAllocation={Boolean(plan)} showAllocation={showAllocation} setShowAllocation={setShowAllocation}
+        canShowRoutes={availableRoutes.length > 0} showRoutes={showRoutes} setShowRoutes={setShowRoutes} />
       {live && scenario && <EnvironmentTools mode={mode} onMode={changeMode}
         severity={severity} onSeverity={setSeverity} busy={simulation.busy || !simulation.ready} />}
       <div className="city-frame">
@@ -203,7 +220,7 @@ export default function SimulationViewport({
         )}
         {city.data && <CityCanvas city={city.data} roadNetwork={network} reducedMotion={reducedMotion}
           controller={controller} onHover={setHovered} onSelect={setSelection} onZoom={setZoom} onReady={setReady}
-          scenario={scenario} mode={mode} onEdit={edit} priorities={priorities} allocations={allocations}
+          scenario={scenario} mode={mode} onEdit={edit} priorities={priorities} allocations={allocations} routes={visibleRoutes}
           focusId={focusId} focusType={focus?.type ?? 'victim'} />}
         {city.data && hovered && !selection && mode === 'inspect' && <CityHover entity={hovered} />}
         {city.data && selection && <CityInspection selection={selection} reasoning={selectedReason} plan={plan} onClear={() => controller.current?.clear()}
@@ -224,6 +241,16 @@ export default function SimulationViewport({
         {[...allocations.vehicles].map(([id, color]) => <span key={id}
           style={{ color: `#${color.toString(16).padStart(6, '0')}` }}>◆ {id}</span>)}
         <span>◇ Unassigned</span>
+      </div>}
+      {visibleRoutes && <div className="priority-map-key route-map-key" aria-label="Rescue Routes legend">
+        <label>Routes <select aria-label="Ambulance route" value={isolated}
+          onChange={(event) => setRouteFilter({ planId: routePlan.id, ambulance: event.target.value })}>
+          <option value="">All ambulances</option>
+          {availableRoutes.map(({ ambulance_id }) => <option key={ambulance_id}>{ambulance_id}</option>)}
+        </select></label>
+        {visibleRoutes.map(({ ambulance_id, color }) => <span className="route-map-color" key={ambulance_id}
+          style={{ '--route-color': `#${color.toString(16).padStart(6, '0')}` }}>{ambulance_id}</span>)}
+        <span>O Origin · 1, 2 Pickups · H Hospital</span>
       </div>}
       <MapLegend />
     </Panel>

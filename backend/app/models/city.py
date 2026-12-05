@@ -37,7 +37,7 @@ class Road(CityModel):
     source: str
     destination: str
     length: float = Field(gt=0, allow_inf_nan=False)
-    travel_cost: float = Field(gt=0, allow_inf_nan=False)
+    travel_cost: float = Field(ge=0, allow_inf_nan=False)
     width: float = Field(gt=0, allow_inf_nan=False)
     kind: Literal["main", "secondary"]
     blocked: bool = False

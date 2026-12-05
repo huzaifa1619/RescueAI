@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js'
 import { along, footprint, inside, project, segmentDistance } from './cityGeometry.js'
 import { paintAmbulance } from './paintAmbulance.js'
 import { createDisasterVisuals } from './disasterVisuals.js'
+import { drawRoutes, drawRouteStops } from './routeOverlay.js'
 
 const palette = {
   residential: [0x73869b, 0x4a647d, 0x314756, 0x8e9d9f],
@@ -248,9 +249,10 @@ export function drawCity(world, city) {
   const hazardGround = new Container({ label: 'Water, hazard zones and obstructions' })
   const victimMarkers = new Container({ label: 'Victims' })
   const disasterEffects = new Container({ label: 'Disaster effects' })
-  const rescueRoutes = new Container({ label: 'Rescue routes' })
+  const rescueRoutes = new Graphics({ label: 'Rescue routes' })
+  const rescueStops = new Container({ label: 'Rescue route stops' })
   world.addChild(base, hazardGround, shadows, rescueRoutes, structures,
-    disasterEffects, network, allocationHighlights, selection, labels, victimMarkers)
+    disasterEffects, network, allocationHighlights, selection, labels, victimMarkers, rescueStops)
 
   const nodes = new Map(city.graph.nodes.map((node) => [node.id, node]))
   const xs = city.graph.nodes.map(({ location }) => location.x)
@@ -284,6 +286,8 @@ export function drawCity(world, city) {
       entrance: junctions.get(road.source)[axis], exit: junctions.get(road.destination)[axis],
     }
   })
+  const routeRoads = new Map(roads.map((road) => [road.value.id, road]))
+  const routeNodes = new Map(city.graph.nodes.map(({ id, location }) => [id, project(location)]))
   for (const road of roads) paintRoad(streets, road)
   for (const node of city.graph.nodes) {
     const { x, y } = node.location
@@ -446,6 +450,10 @@ export function drawCity(world, city) {
     bounds, hit, highlight, roadAt, describe, effects,
     findEntity(type, id) {
       return type === 'victim' ? effects.findVictim(id) : labeled.find((item) => item.type === type && item.value.id === id)
+    },
+    setRoutes(routes) {
+      drawRoutes(rescueRoutes, routes, routeRoads)
+      drawRouteStops(rescueStops, routes, routeNodes)
     },
     setAllocation(allocation) {
       effects.setAllocation(allocation?.victims)

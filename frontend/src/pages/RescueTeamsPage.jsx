@@ -7,6 +7,7 @@ import AllocationComparison from '../components/allocation/AllocationComparison.
 import { AllocationResources, VictimAssignments } from '../components/allocation/PlanTables.jsx'
 import { planNames, searchNames, solverNames } from '../components/allocation/presentation.js'
 import { useConstraints } from '../components/allocation/useConstraints.js'
+import RoutePlanning from '../components/routing/RoutePlanning.jsx'
 
 const pendingMessages = {
   solve: 'Generating a rescue plan…',
@@ -45,7 +46,7 @@ function planningMessage(simulation, connection, state, busy) {
 }
 
 export default function RescueTeamsPage() {
-  const { allocation, simulation, city, connection } = useOutletContext()
+  const { allocation, simulation, city, connection, routing, setRouteOverlay } = useOutletContext()
   const { state, canRun, busy, error, comparison } = allocation
   const [mode, setMode] = useState(() => state?.plan?.mode ?? 'mrv_degree')
   const { constraints } = useConstraints()
@@ -104,6 +105,7 @@ export default function RescueTeamsPage() {
           </details>}
         </div>}
       </Panel>
+      <RoutePlanning routing={routing} showRoutes={() => setRouteOverlay(true)} />
       {simulation.scenario || vehicles.length ? <AllocationResources key={`resources-${plan?.id ?? simulation.revision}`}
         source={source} vehicles={vehicles} hospitals={hospitals} constraints={constraints} /> :
         <Panel title="Team Overview" icon={Ambulance}>

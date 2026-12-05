@@ -58,6 +58,7 @@ export async function createCityRenderer({
   let showNetwork = false
   let priorityMarkers = null
   let allocationMarkers = null
+  let routeMarkers = null
 
   const camera = createCamera(scene.bounds, (view, x, y, fit) => {
     world.scale.set(view.scale)
@@ -232,7 +233,7 @@ export async function createCityRenderer({
         camera.focus(item.base ?? item.anchor)
       }
     },
-    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit, priorities, allocations }) {
+    configure({ roadNetwork, reducedMotion, currentScenario, mode, onEdit, priorities, allocations, routes }) {
       edit = onEdit
       if (editMode !== mode) {
         editMode = mode
@@ -245,6 +246,7 @@ export async function createCityRenderer({
       const networkChanged = showNetwork !== roadNetwork
       const priorityChanged = priorityMarkers !== priorities
       const allocationChanged = allocationMarkers !== allocations
+      const routesChanged = routeMarkers !== routes
       if (scenarioChanged) {
         scenario = currentScenario
         scene.setScenario(scenario, camera.scale)
@@ -261,12 +263,16 @@ export async function createCityRenderer({
         allocationMarkers = allocations
         scene.setAllocation(allocations)
       }
+      if (routesChanged) {
+        routeMarkers = routes
+        scene.setRoutes(routes)
+      }
       reduceMotion = reducedMotion
       if (newIncident || motionChanged) updateMotion()
       showNetwork = roadNetwork
       scene.showNetwork(roadNetwork)
       if (!roadNetwork && active?.type === 'node') select(null)
-      else if (scenarioChanged || networkChanged || priorityChanged || allocationChanged) app.render()
+      else if (scenarioChanged || networkChanged || priorityChanged || allocationChanged || routesChanged) app.render()
     },
     destroy() {
       camera.stop()

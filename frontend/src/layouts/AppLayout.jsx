@@ -5,6 +5,7 @@ import { useBackendHealth } from '../hooks/useBackendHealth.js'
 import { useCity } from '../hooks/useCity.js'
 import { useInterfacePreferences } from '../hooks/useInterfacePreferences.js'
 import { useReasoning } from '../hooks/useReasoning.js'
+import { useRouting } from '../hooks/useRouting.js'
 import { useScenario } from '../hooks/useScenario.js'
 import { useSystemEvents } from '../hooks/useSystemEvents.js'
 import { MobileNavigation, Sidebar } from './Sidebar.jsx'
@@ -22,12 +23,14 @@ export default function AppLayout() {
   const [logOptions, setLogOptions] = useState({ category: '', followLatest: true })
   const [priorityOverlay, setPriorityOverlay] = useState(false)
   const [allocationOverlay, setAllocationOverlay] = useState(false)
+  const [routeOverlay, setRouteOverlay] = useState(false)
   const connection = useBackendHealth()
   const city = useCity()
   const simulation = useScenario()
   const reasoningEvent = simulation.events.find(({ category }) => category === 'AI Reasoning')?.id
   const reasoning = useReasoning(simulation, connection.status, reasoningEvent)
   const allocation = useAllocation(simulation, connection.status, reasoning.result?.status === 'complete')
+  const routing = useRouting(simulation, connection.status, allocation.state)
   const interfaceSettings = useInterfacePreferences()
   const systemEvents = useSystemEvents(connection.status, city.data)
   const events = useMemo(() => [
@@ -99,6 +102,7 @@ export default function AppLayout() {
         <Outlet context={{
           connection, city, simulation, interfaceSettings, events, logOptions, setLogOptions, fullscreen,
           reasoning, priorityOverlay, setPriorityOverlay, allocation, allocationOverlay, setAllocationOverlay,
+          routing, routeOverlay, setRouteOverlay,
           toggleFullscreen: fullscreen ? exitFullscreen : enterFullscreen,
         }} />
       </main>

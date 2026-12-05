@@ -48,6 +48,7 @@ class ScenarioStore:
         self.base_hospitals = self.hospital_availability(ScenarioConfig())
         self.snapshot = ScenarioSnapshot(hospitals=self.base_hospitals)
         self.allocation_plan_id: str | None = None
+        self.routing_plan_id: str | None = None
         self.next_victim = 1
 
     def read(self) -> ScenarioSnapshot:
@@ -69,6 +70,7 @@ class ScenarioStore:
             events = (*events, self.event("Rescue plan invalidated by a scenario change.", "warning",
                                           category="CSP Allocation"))
             self.allocation_plan_id = None
+        events = self.invalidate_routing(events, "a scenario change")
         self.snapshot = ScenarioSnapshot(
             revision=self.snapshot.revision + 1,
             scenario=scenario, events=(*reversed(events), *self.snapshot.events),
@@ -89,10 +91,27 @@ class ScenarioStore:
         with self.lock:
             if self.snapshot.revision != revision or self.snapshot.scenario is None:
                 return False
-            self.allocation_plan_id = plan_id
+            if self.allocation_plan_id != plan_id:
+                events = self.invalidate_routing(events, "a rescue allocation change")
+                self.allocation_plan_id = plan_id
             self.snapshot = self.snapshot.model_copy(update={
                 "events": (*reversed(events), *self.snapshot.events),
             })
+            return True
+
+    def invalidate_routing(self, events: tuple[EnvironmentEvent, ...], reason: str) -> tuple[EnvironmentEvent, ...]:
+        if self.routing_plan_id is None:
+            return events
+        self.routing_plan_id = None
+        return (*events, self.event(f"Rescue routes invalidated by {reason}.", "warning", category="Route Optimization"))
+
+    def record_routing(self, revision: int, allocation_id: str, plan_id: str | None,
+                       events: tuple[EnvironmentEvent, ...]) -> bool:
+        with self.lock:
+            if self.snapshot.revision != revision or self.allocation_plan_id != allocation_id:
+                return False
+            self.routing_plan_id = plan_id
+            self.snapshot = self.snapshot.model_copy(update={"events": (*reversed(events), *self.snapshot.events)})
             return True
 
     def active(self) -> Scenario:

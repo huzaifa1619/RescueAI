@@ -211,3 +211,13 @@ Times measure the Python search in this run, excluding reasoning and network tim
 The module plans one wave per ambulance and stores proposals in memory. It checks open-road components and defers route order and travel optimization to Module 06. Results ending at the node limit are feasible incumbents. Trace retention can truncate the playback, while counters continue to describe the full bounded search.
 
 The new solver, adapter, API, typed plan models, allocation service, and tests are in `backend/`. The new allocation workspace, replay, hook, and overlay are in `frontend/src/`. Integration changes connect the existing reasoning service, scenario events, Rescue Teams, AI Analytics, and Live Simulation. [CSP design and routing interface](ARCHITECTURE.md#constraint-satisfaction-and-resource-allocation)
+
+## Module 06 — Intelligent Route Optimization
+
+Status as of December 6, 2026 is completed and manually approved. The Module 05 baseline is `1f76531`.
+
+- BFS, UCS, and A* use the current open weighted roads and accepted allocation. The planner retains ordered pickup and hospital stops, connected road IDs, search evidence, and unreachable legs. Rescue Teams provides the planning controls, Live Simulation draws feasible routes, and AI Analytics compares identical ordered missions. Scenario and allocation changes invalidate routes and add a summary event.
+- Automated verification passed 83 backend tests, including 10 routing tests, plus frontend lint and production build. The focused Chrome integration verified disaster generation, CSP allocation, routing, comparison, map isolation, zoom and fullscreen, mobile width, the knowledge base, acceptance, and invalidation after blocking an actual planned road. Operational state remained intact through acceptance.
+- In the seed 712 earthquake comparison, each algorithm completed five missions covering 56 road segments in total. BFS cost 214.022 with 325 expansions. UCS and A* both cost 205.668 with 353 and 119 expansions respectively. The measured search times were 2.926 ms, 2.585 ms, and 1.879 ms for this run.
+- The final review confirmed that A* expanded 237 nodes while planning both pickup orders and 119 while comparing the selected fixed order. Analytics labels the two measurements separately.
+- Routes last for the life of the backend process and cover one wave per ambulance. A partial or failed plan cannot be accepted. Costs use the existing graph weights. Module 07 can consume accepted ordered routes for the matching allocation and scenario revision. [Routing design and API](ARCHITECTURE.md#intelligent-route-optimization)

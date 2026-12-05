@@ -7,16 +7,19 @@ import Panel from '../components/command/Panel.jsx'
 import { InferenceTrace, KnowledgeBase, WorkingMemory } from '../components/reasoning/EvidenceExplorers.jsx'
 import { ReasoningOverview, ResourceEligibility, VictimQueue } from '../components/reasoning/ReasoningTables.jsx'
 import SemanticExplorer from '../components/reasoning/SemanticExplorer.jsx'
+import { RouteAnalytics } from '../components/routing/RoutePlanning.jsx'
 import { requestReasoning } from '../services/api.js'
 
 const allocationTab = 'CSP & Allocation'
-const tabs = ['Overview', 'Knowledge Base', 'Working Memory', 'Inference Trace', 'Semantic Network', allocationTab]
+const routeTab = 'Route Optimization'
+const tabs = ['Overview', 'Knowledge Base', 'Working Memory', 'Inference Trace', 'Semantic Network', allocationTab, routeTab]
 
 export default function AnalyticsPage() {
-  const { reasoning, simulation, connection, allocation } = useOutletContext()
-  const allocationSection = useLocation().state?.allocationSection
+  const { reasoning, simulation, connection, allocation, routing } = useOutletContext()
+  const { allocationSection, routeOptimization } = useLocation().state ?? {}
   const { result, pending, error, canRun, run } = reasoning
-  const [tab, setTab] = useState(allocationSection ? allocationTab : 'Overview')
+  const [tab, setTab] = useState(routeOptimization ? routeTab : allocationSection ? allocationTab : 'Overview')
+  const reasoningTab = tab !== allocationTab && tab !== routeTab
   const [mode, setMode] = useState('history')
   const [rules, setRules] = useState(null)
   const [rulesError, setRulesError] = useState('')
@@ -60,7 +63,7 @@ export default function AnalyticsPage() {
     <div className="command-page reasoning-page">
       <div className="reason-header">
         <PageHeader title="AI Analytics">Explainable priorities and resource eligibility for the current scenario.</PageHeader>
-        {tab !== allocationTab && <div className="reason-run-actions">
+        {reasoningTab && <div className="reason-run-actions">
           <button className="command-button reason-run" type="button" disabled={!canRun} onClick={async () => {
             if (await run()) setTab('Overview')
           }}><Play size={16} /> Run Inference</button>
@@ -68,10 +71,10 @@ export default function AnalyticsPage() {
             onClick={replay}><StepForward size={16} /> Step-by-Step Reasoning</button>
         </div>}
       </div>
-      {tab !== allocationTab && <p role="status" className="reason-status" data-complete={complete}><Activity size={15} />{message}
+      {reasoningTab && <p role="status" className="reason-status" data-complete={complete}><Activity size={15} />{message}
         {simulation.ready && !id && <Link to="/disaster-control">Open Disaster Control</Link>}
       </p>}
-      {error && tab !== allocationTab && <p role="alert" className="reason-status reason-error">{error}</p>}
+      {error && reasoningTab && <p role="alert" className="reason-status reason-error">{error}</p>}
       <div className="reason-tabs" role="group" aria-label="Analytics sections">
         {tabs.map((name) => <button type="button" key={name} className="command-button" aria-pressed={tab === name}
           onClick={() => setTab(name)}>{name}</button>)}
@@ -95,7 +98,8 @@ export default function AnalyticsPage() {
       {tab === 'Inference Trace' && result && <InferenceTrace key={result.revision} result={result} mode={mode} setMode={setMode} />}
       {tab === 'Semantic Network' && result && <SemanticExplorer key={result.revision} network={result.network} />}
       {tab === allocationTab && <AllocationWorkspace allocation={allocation} initialSection={allocationSection} />}
-      {!result && tab !== 'Overview' && tab !== 'Knowledge Base' && tab !== allocationTab && (tab !== 'Working Memory' || !observations) && (
+      {tab === routeTab && <RouteAnalytics routing={routing} />}
+      {!result && reasoningTab && tab !== 'Overview' && tab !== 'Knowledge Base' && (tab !== 'Working Memory' || !observations) && (
         <Panel title={tab}><p className="reason-empty">Run inference to inspect this scenario.</p></Panel>
       )}
     </div>
