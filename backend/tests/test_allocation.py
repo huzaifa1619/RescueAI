@@ -127,3 +127,18 @@ def test_partial_reasoning_cannot_supply_an_allocation(monkeypatch):
     with pytest.raises(ScenarioError, match="Complete reasoning"):
         state.allocation.solve(SolveRequest(scenario_id=scenario.scenario.id, revision=scenario.revision))
     assert state.allocation.current().plan is None
+
+
+@pytest.mark.anyio
+async def test_empty_allocation_cannot_be_accepted_or_routed():
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://testserver") as client:
+        snapshot = (await client.post("/api/scenario/generate", json={
+            "seed": 981, "hospital_capacity": {"H01": 0, "H02": 0, "H03": 0},
+        })).json()
+        expected = {"scenario_id": snapshot["scenario"]["id"], "revision": snapshot["revision"]}
+        proposal = (await client.post("/api/ai/allocation/solve", json=expected)).json()["plan"]
+        assert proposal["status"] == "no_assignable"
+        response = await client.post("/api/ai/allocation/accept", json={**expected, "plan_id": proposal["id"]})
+        assert response.status_code == 409 and "No feasible assignments" in response.json()["detail"]
+        assert (await client.get("/api/ai/allocation")).json()["status"] == "proposed"
+        assert (await client.get("/api/ai/routing")).json()["status"] == "no_accepted_allocation"

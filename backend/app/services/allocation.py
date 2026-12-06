@@ -195,6 +195,8 @@ class AllocationService:
                 plan = self.plan
                 if not plan or (plan.id, plan.scenario_id, plan.revision) != (spec.plan_id, spec.scenario_id, spec.revision):
                     raise ScenarioError("This rescue plan is missing or no longer current.", 409)
+                if accept and not plan.assignments:
+                    raise ScenarioError("No feasible assignments are available in this rescue plan.", 409)
                 if not accept or plan.accepted_at is None:
                     message = "Rescue plan accepted for future routing." if accept else "Rescue plan cleared."
                     events = (self.store.event(message, "success", category=CATEGORY),)

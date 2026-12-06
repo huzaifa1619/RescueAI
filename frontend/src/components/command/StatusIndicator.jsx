@@ -29,13 +29,14 @@ export function BackendStatus({ connection, retry = false, compact = false }) {
   )
 }
 
-export function SimulationStatus({ active = false, execution }) {
+export function SimulationStatus({ active = false, execution, routeReady }) {
   const statuses = {
     running: ['Running', 'running', Play], paused: ['Paused', 'active', Pause],
     blocked: ['Awaiting replanning', 'active', Pause], completed: ['Wave completed', 'completed', CircleCheck],
   }
   const [label, tone, Icon] = execution?.total > 0 && execution.rescued === execution.total
     ? ['Completed', 'completed', CircleCheck]
+    : routeReady ? ['Ready for dispatch', 'running', Play]
     : statuses[execution?.status] ?? (active ? ['Active', 'active', Pause] : ['Standby', undefined, Pause])
   return <span className="command-status standby" data-state={tone} role="status">
     <Icon size={14} aria-hidden="true" /> Simulation: {label}

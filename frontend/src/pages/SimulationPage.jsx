@@ -3,6 +3,7 @@ import {
   MissionStatus, PageHeader, StatisticsStrip,
 } from '../components/command/DashboardPanels.jsx'
 import EventLog from '../components/command/EventLog.jsx'
+import WorkflowNotice from '../components/command/WorkflowNotice.jsx'
 import { AgentSummary } from '../components/execution/AgentPanels.jsx'
 import SimulationViewport from '../simulation/SimulationViewport.jsx'
 
@@ -16,6 +17,7 @@ export default function SimulationPage() {
     <div className="command-page map-page simulation-page" data-disaster-active={Boolean(simulation.scenario)}
       data-executed={Boolean(execution.state?.wave)}>
       {!fullscreen && <PageHeader title="Live Simulation">City viewport and mission monitoring.</PageHeader>}
+      {!fullscreen && <WorkflowNotice />}
       <div className="map-workspace simulation-workspace">
         <SimulationViewport city={city} simulation={simulation} reducedMotion={interfaceSettings.preferences.reducedMotion}
           live fullscreen={fullscreen} onFullscreen={toggleFullscreen} initialMode={edit} focus={focus}

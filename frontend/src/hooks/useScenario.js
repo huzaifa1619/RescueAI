@@ -3,7 +3,7 @@ import { needsScenarioRefresh, requestScenario } from '../services/api.js'
 
 const empty = { scenario: null, events: [], revision: 0 }
 
-export function useScenario() {
+export function useScenario(connectionStatus) {
   const [snapshot, setSnapshot] = useState(empty)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -60,18 +60,20 @@ export function useScenario() {
   }, [])
 
   useEffect(() => {
+    if (connectionStatus !== 'online') return
     const frame = requestAnimationFrame(() => run('', 'GET', undefined, false))
-    return () => {
-      cancelAnimationFrame(frame)
-      pending.current?.abort()
-      pending.current = null
-    }
-  }, [run])
+    return () => cancelAnimationFrame(frame)
+  }, [connectionStatus, run])
+
+  useEffect(() => () => {
+    pending.current?.abort()
+    pending.current = null
+  }, [])
 
   const refresh = useCallback(() => run('', 'GET', undefined, false), [run])
 
   return {
-    ...snapshot, ready, busy, error, refresh,
+    ...snapshot, ready: ready && connectionStatus === 'online', busy, error, refresh,
     retry: () => run(),
     generate: (config) => run('/generate', 'POST', config),
     reset: () => run('/reset', 'POST'),

@@ -1,83 +1,79 @@
 # RescueAI
 
-RescueAI is a university AI project for simulating disaster response. Its goal is to coordinate rescue agents as incidents evolve, prioritize victims using rule-based reasoning, allocate limited resources with constraint solving, and find routes on a changing city map. The current application includes an interactive PixiJS city, earthquake, flood, and fire scenarios, and explainable victim priorities and resource eligibility.
+RescueAI is a university AI project that simulates disaster response in an interactive isometric city. Road closures, victim urgency, ambulance seats, and hospital damage constrain which victims can be reached and admitted. The objective is to turn those constraints into an explainable rescue plan, execute it, and account for the actual results. RescueAI is an educational simulation. It has not been validated for real-world emergency dispatch.
 
-## Stack
+## Features and technology
 
-- **Frontend** · JavaScript, React, Vite, Tailwind CSS, React Router, Lucide icons, and PixiJS for the city. Framer Motion and Recharts are available for later modules.
-- **Backend** · Python, FastAPI, Uvicorn, Pydantic, and NetworkX for the road graph. NumPy is available for later modules. Pytest and HTTPX support API tests.
-- **Communication** · REST for health and city data. WebSocket support is planned for live simulation updates.
+- Seeded earthquake, flood, and fire incidents in a PixiJS city with 64 intersections and 112 weighted roads.
+- Explainable victim priorities, constrained ambulance and hospital assignments, and comparable rescue routes.
+- Concurrent ambulance agents with pickup, hospital admission, dynamic replanning, and subsequent rescue waves.
+- Live operational analytics for vehicle occupancy, actual beds, admissions, and wave history.
 
-## Directory structure
+The frontend uses React, React Router, Vite, Tailwind CSS, Lucide, and PixiJS. Python, FastAPI, Uvicorn, Pydantic, and NetworkX supply the revisioned REST API and road graph. Pytest and HTTPX support verification. The backend keeps operational state in memory.
 
-| Path | Purpose |
+## AI techniques
+
+| Technique | Implementation and role |
 | --- | --- |
-| `frontend/src/` | React routes, command-center layouts and pages, initialization screen, PixiJS city viewport, API client, and design tokens |
-| `frontend/public/` | Public static assets |
-| `backend/app/` | FastAPI entry point, configuration, routes, models, and packages for planned AI and simulation features |
-| `backend/tests/` | FastAPI contract, documentation, and CORS tests |
-| `docs/` | Architecture, roadmap, and verification record |
-| `AGENTS.md` | Module boundaries and development protocol |
+| Semantic network | [Semantic network](backend/app/ai/semantic_network.py) links observed and inferred entities and relationships for inspection. |
+| Rule-based reasoning and forward chaining | The [knowledge base](backend/app/ai/knowledge_base.py) defines 20 rules. The [inference engine](backend/app/ai/inference_engine.py) matches facts to rule premises until a fixed point or pass limit. The trace explains priority and resource eligibility. |
+| Constraint satisfaction and backtracking | The [CSP adapter](backend/app/algorithms/csp/rescue.py) applies ten constraints for waiting victims, eligibility, capacities, road access, revision, and shared hospital destinations. The [solver](backend/app/algorithms/csp/solver.py) searches with backtracking and retains a feasible result within a node limit. |
+| MRV and Degree | Minimum Remaining Values chooses the victim with the fewest viable assignments. The Degree heuristic favors the tied victim whose options compete with the most other victims. |
+| BFS, UCS, and A* | The [road search algorithms](backend/app/algorithms/search/routing.py) implement BFS by edge count, UCS by accumulated cost, and A* with a scaled straight-line lower bound. Comparison uses one open-road snapshot and identical stops. |
+| Goal-based agents and finite-state execution | The [ambulance agents](backend/app/agents/rescue.py) and [execution service](backend/app/services/execution.py) progress through dispatch, movement, pickup, transport, admission, completion, or safe waiting. |
 
 ## Install on Windows
 
-Open the repository in VS Code and run these commands from its root in PowerShell. The setup was verified with Node.js 22.23.5, npm 11.2.0, and Python 3.14.0. Use Node.js 20.19+ on the 20.x line, 22.13+ on the 22.x line, or 24+.
+Install Git, Python 3.14, and Node.js with npm. The project was verified with Python 3.14.0, Node.js 22.23.5, npm 11.2.0, and Git for Windows 2.52.0. The frontend declares Node 20.19+ on the 20.x line, 22.13+ on the 22.x line, or 24+.
+
+Open the repository in VS Code. From its root, run these commands in PowerShell.
 
 ```powershell
-python -m venv backend/.venv
+py -3.14 -m venv backend/.venv
 .\backend\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 npm.cmd --prefix frontend ci
 ```
 
-## Start locally
+## Start, stop, and restart
 
-Double-click `start.bat` to open the backend and frontend in separate terminals. The launcher opens the browser after both servers respond. The manual commands are below.
+Double-click `start.bat`. It starts FastAPI on port 8000 and Vite on port 5175 in separate terminals, then opens the default browser after both respond. Open the [command center](http://localhost:5175) or the [interactive API documentation](http://localhost:8000/docs). After a backend restart, use **Retry backend connection** in the header.
 
-In one PowerShell terminal:
+Stop each server with Ctrl+C in its own terminal or close both terminals. Launch `start.bat` again once those ports are free. A repeated launch reports any port conflict.
+
+If the default ports are occupied, run the launcher with two free ports. The launcher supplies the matching API URL and frontend origin to its workers. These environment settings apply to that PowerShell session.
+
+```powershell
+$env:RESCUEAI_BACKEND_PORT = '8002'
+$env:RESCUEAI_FRONTEND_PORT = '5176'
+.\start.bat
+```
+
+To start the default configuration manually, run the backend command in the first terminal.
 
 ```powershell
 Set-Location backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-In a separate terminal at the repository root:
+Run `npm.cmd --prefix frontend run dev` from the repository root in the second terminal. The standalone Vite command serves the frontend on port 5173.
 
-```powershell
-npm.cmd --prefix frontend run dev
-```
+## Complete rescue workflow
 
-Open the [command center](http://localhost:5173). The header displays backend health and offers a retry. The Module 00 [initialization screen](http://localhost:5173/initialization) remains available at `/initialization`.
+1. Generate a seeded incident in **Disaster Control**. Inspect hazards, victims, roads, and hospitals in **Live Simulation**.
+2. In **AI Analytics**, select **Run Inference**. Review the priority queue, rule trace, or semantic network.
+3. In **Rescue Teams**, generate the allocation, review its assignments and projected resource use, then select **Accept Plan**.
+4. Select a search algorithm, generate routes, and accept them. **Compare Algorithms** records a fixed-order comparison.
+5. Start execution from **Live Simulation** or **Rescue Teams**. Pause, resume, step, or change speed from the map toolbar. Admission consumes actual beds.
+6. After a wave completes, use **Generate Next Rescue Wave** for remaining waiting victims. Review and accept its new allocation and routes.
+7. Review progress and admissions in **Overview**. **Reset Mission** restores the pre-execution incident. **Reset Environment** restores the base city.
 
-The default API URL is `http://localhost:8000`. To use a different backend URL, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_API_BASE_URL`, and restart Vite. The backend allows the `localhost` and `127.0.0.1` frontend origins on port 5173. Set the PowerShell environment variable `$env:RESCUEAI_FRONTEND_ORIGINS` to a comma-separated list before starting Uvicorn if the frontend origin differs.
+## Reproducible demonstration
 
-## Explore Rescue City
+Use a medium earthquake with seed `712`, 12 victims, 0 initially blocked roads, 5 available ambulances, and configured beds H01 `36`, H02 `48`, H03 `32`. Use the default MRV and Degree solver and A*. The verified run admitted 10 victims in wave 1 and 2 in wave 2. To demonstrate replanning, block R065 between N35 and N36 early in wave 1. [Presentation and viva guide](docs/DEMO_GUIDE.md)
 
-Open **Overview** or **Live Simulation**. Drag to pan, scroll over the map to zoom around the pointer, or use the zoom and reset buttons. Reset fits the whole city. The focused map also accepts arrow keys to pan, plus and minus to zoom, and 0 to fit. Select a building, landmark, vehicle, or road to inspect it. **Road Network** overlays the actual intersections and edges. Zoom in to see intersection IDs. Live Simulation includes fullscreen.
+## Verification
 
-Open **Disaster Control** to generate an earthquake, flood, or fire. Set the intensity, victim and closure counts, ambulance availability, and available hospital beds. Enter a seed to reproduce an incident. Live Simulation opens after generation. Use **Map mode** to block or reopen roads or place victims. In **Inspect** mode, click a victim to view or remove it. **Reset Environment** restores the base city. Restarting the backend clears the in-memory scenario.
-
-With a scenario active, open **AI Analytics** and select **Run Inference**. Inspect the priority queue, supporting facts, and rule trace, or choose **Step-by-Step Reasoning** to replay the trace. Select a victim to focus the city map and enable **AI Priority** in Live Simulation. [Reasoning API](docs/ARCHITECTURE.md#reasoning-api-and-synchronization)
-
-Open **Rescue Teams** to generate a single-wave rescue proposal or compare the three CSP solver modes. Inspect assigned and unassigned victims, planned seats, and projected hospital beds. **Accept Plan** makes the proposal available for future routing. Open **CSP & Allocation** in AI Analytics to inspect domains and replay the search. [Allocation API](docs/ARCHITECTURE.md#allocation-api-and-routing-handoff)
-
-## API endpoints
-
-| Method and path | Purpose |
-| --- | --- |
-| [GET /](http://localhost:8000/) | Application service, version, and module |
-| [GET /api/health](http://localhost:8000/api/health) | Backend health and version information |
-| [GET /api/city](http://localhost:8000/api/city) | Rescue City, graph, buildings, open spaces, and operational entities |
-| [GET /api/city/graph](http://localhost:8000/api/city/graph) | Intersections, road references, lengths, costs, and accessibility |
-| [GET /api/city/hospitals](http://localhost:8000/api/city/hospitals) | Hospitals and bed capacity |
-| [GET /api/city/rescue-stations](http://localhost:8000/api/city/rescue-stations) | Rescue stations and access nodes |
-| [GET /api/city/rescue-vehicles](http://localhost:8000/api/city/rescue-vehicles) | Stationary vehicles, station assignments, and carrying capacities |
-| [GET /api/scenario](http://localhost:8000/api/scenario) | Current disaster, operational road graph, victims, and environment events |
-| [GET /docs](http://localhost:8000/docs) | Interactive Swagger documentation |
-| [GET /openapi.json](http://localhost:8000/openapi.json) | OpenAPI schema |
-
-## Verification commands
-
-From the repository root:
+Run these commands from the repository root.
 
 ```powershell
 npm.cmd --prefix frontend run lint
@@ -87,8 +83,13 @@ Push-Location backend
 Pop-Location
 ```
 
-To verify the connection from the command center, stop the backend and select **Retry backend connection** in the header. The status should read **Backend Offline**, and the Overview log should record the failed health check. Restart the backend and retry again. The status should read **Backend Online** and the log should record the connection. The Module 00 initialization screen provides the same check through its **Retry connection** button.
+For manual verification, follow the demo and compare the dashboard with the vehicle and hospital inspectors. Confirm that paused ambulances hold position and that a single step advances the simulation. [Verification record](docs/PROGRESS.md)
 
-## Development roadmap
+## Limitations
 
-The project proceeds from setup and navigation to city simulation, disaster events, AI reasoning and allocation, route optimization, rescue agents, analytics, and integration. See [all ten modules](docs/ROADMAP.md), the [architecture](docs/ARCHITECTURE.md), and the [verification record](docs/PROGRESS.md).
+- Each FastAPI process hosts one in-memory incident. Restarting the backend clears the incident and its history.
+- Agents move independently at a fixed simulated speed along the road graph. Pickup and admission occur at road-access nodes, and the assigned hospital stays fixed within a wave.
+- Isolation or resource shortages can leave victims waiting. The operator reviews each subsequent wave.
+- Medical priorities and resource estimates model a course exercise. Recorded timings reflect the local run.
+
+Modules 00–09 are complete. See the [architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md).

@@ -2,7 +2,7 @@
 
 ## Module 00 · Project Setup & Architecture
 
-Implementation and local acceptance checks are complete. The release checkpoint is publication of the Module 00 commit on `origin/main`. Compare `git rev-parse main` with `git ls-remote origin refs/heads/main` to verify the published commit.
+Module 00 is complete and its checkpoint is included in `origin/main`.
 
 | Check | Result |
 | --- | --- |
@@ -14,7 +14,7 @@ Implementation and local acceptance checks are complete. The release checkpoint 
 | Automated checks | Seven backend tests passed. Frontend lint and production build passed. |
 | Git hygiene | The module tracks source, documentation, the environment example, and the npm lockfile. Local environments, installed dependencies, caches, and build output are ignored. |
 
-## Current scope
+### Scope at the Module 00 checkpoint
 
 The health check runs on page load and manual retry. It verifies API availability. City rendering, simulation, AI decisions, analytics, and live WebSocket updates are planned for later modules.
 
@@ -242,3 +242,14 @@ Completed and manually approved on December 6, 2026. The approved Module 07 base
 - The seed 712 earthquake recorded 10 admissions in wave 1 and two in wave 2, with six completed missions and 100% rescue success. H01 had 36 configured beds, 27 effective beds, 12 admissions, and 15 beds remaining. System capacity fell from 107 to 95 beds, and environment reset restored 116 beds and cleared the recorded waves.
 - Analytics is read-only and retains data in memory. The dashboard shows the latest recorded measurement for each AI technique and the latest explicit comparison. The timeline shows recorded cumulative admissions in simulated time. [Metric definitions and data sources](ARCHITECTURE.md#operational-analytics-dashboard)
 - The final check confirmed that dashboard reads preserve both standby and active simulation state and invoke no AI or execution operation. The active-wave priority notice explains when rescue activity makes the earlier inference stale.
+
+## Module 09 — Final Integration
+
+The project owner confirmed that all 16 manual acceptance checks passed on December 6, 2026 and approved Module 09 for publication. The Module 08 baseline was `7b000c8`. Interactive Ctrl+C shutdown and restart passed manual testing.
+
+- Contextual guidance links the existing inference, planning, and execution controls. The header identifies routes ready for dispatch. Backend reconnection refreshes the city and scenario without a page reload. Empty CSP proposals explain why acceptance is unavailable, and the backend rejects attempts to accept them. Ambulance resource details use the last actual road-access node.
+- Final verification passed all 98 backend tests, including the regression for empty-plan acceptance. Frontend lint and production build passed. The Module 09 Chrome suite checked all six command-center pages, backend recovery, both desktop sizes, movement, road edits, focus and inspection, map controls, fullscreen, event log settings, subsequent waves, and both resets.
+- The medium earthquake (seed 712, 12 victims) admitted 10 and then two across two waves, including a successful replan after R065 was blocked. The medium flood (seed 654, 12 victims) flooded 12 roads and admitted all 12 victims across two waves. The high fire (seed 981, 12 victims, eight closures, configured beds 0/4/2) admitted two at H03. The remaining ten waited with zero effective beds available.
+- The final default launcher ports are 8000 and 5175. A default launch verified browser connectivity and restart while a separate process occupied the former frontend port 5173.
+- The final automated clean-copy launcher check ran from outside the project directory on alternative ports 8002 and 5176. It verified FastAPI health, browser access to initialization, the dashboard and city, CORS, occupied-port and duplicate-launch refusal, missing virtual environment reporting, and restart after stopping the test-owned processes. An initial initialization-page wait timed out; the isolated rerun passed without an application change.
+- Removed the unused NumPy, Framer Motion, and Recharts dependencies. Updated setup and workflow instructions, and added a reproducible presentation script. [Demonstration guide](DEMO_GUIDE.md)

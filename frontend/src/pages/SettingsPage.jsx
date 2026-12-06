@@ -21,7 +21,7 @@ export default function SettingsPage() {
                 onChange={(event) => setPreference('collapsed', event.target.checked)} />
             </label>
             <label className="preference-row">
-              <span><strong>Reduced motion</strong><small>Limit transitions in the command center.</small></span>
+              <span><strong>Reduced motion</strong><small>Limit interface transitions and map animation.</small></span>
               <input type="checkbox" className="preference-switch" checked={preferences.reducedMotion}
                 onChange={(event) => setPreference('reducedMotion', event.target.checked)} />
             </label>

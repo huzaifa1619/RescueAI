@@ -9,6 +9,7 @@ import { useReasoning } from '../hooks/useReasoning.js'
 import { useRouting } from '../hooks/useRouting.js'
 import { useScenario } from '../hooks/useScenario.js'
 import { useSystemEvents } from '../hooks/useSystemEvents.js'
+import { canStartExecution } from '../components/execution/presentation.js'
 import { MobileNavigation, Sidebar } from './Sidebar.jsx'
 import StatusBar from './StatusBar.jsx'
 import Topbar from './Topbar.jsx'
@@ -26,8 +27,8 @@ export default function AppLayout() {
   const [allocationOverlay, setAllocationOverlay] = useState(false)
   const [routeOverlay, setRouteOverlay] = useState(false)
   const connection = useBackendHealth()
-  const city = useCity()
-  const simulation = useScenario()
+  const city = useCity(connection.status)
+  const simulation = useScenario(connection.status)
   const execution = useExecution(simulation, connection.status)
   const planningSimulation = { ...simulation, busy: simulation.busy || execution.locked }
   const reasoningEvent = simulation.events.find(({ category }) => category === 'AI Reasoning')?.id
@@ -35,6 +36,7 @@ export default function AppLayout() {
   const reasoning = useReasoning(simulation, connection.status, reasoningEvent)
   const allocation = useAllocation(planningSimulation, connection.status, reasoning.result?.status === 'complete', allocationEvent)
   const routing = useRouting(planningSimulation, connection.status, allocation.state)
+  const routeReady = canStartExecution(execution.state, routing)
   const interfaceSettings = useInterfacePreferences()
   const systemEvents = useSystemEvents(connection.status, city.data)
   const events = useMemo(() => [
@@ -95,6 +97,7 @@ export default function AppLayout() {
             connection={connection}
             active={Boolean(simulation.scenario)}
             execution={execution.state}
+            routeReady={routeReady}
             onFullscreen={enterFullscreen}
             drawerOpen={drawerOpen}
             onOpenDrawer={() => setDrawerOpen(true)}
@@ -111,7 +114,8 @@ export default function AppLayout() {
           toggleFullscreen: fullscreen ? exitFullscreen : enterFullscreen,
         }} />
       </main>
-      {!fullscreen && <StatusBar connection={connection} active={Boolean(simulation.scenario)} execution={execution.state} />}
+      {!fullscreen && <StatusBar connection={connection} active={Boolean(simulation.scenario)}
+        execution={execution.state} routeReady={routeReady} />}
     </div>
   )
 }

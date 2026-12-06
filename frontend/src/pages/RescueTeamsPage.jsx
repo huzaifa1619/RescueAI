@@ -9,6 +9,7 @@ import { planNames, searchNames, solverNames } from '../components/allocation/pr
 import { useConstraints } from '../components/allocation/useConstraints.js'
 import RoutePlanning from '../components/routing/RoutePlanning.jsx'
 import { ExecutionPanel } from '../components/execution/AgentPanels.jsx'
+import WorkflowNotice from '../components/command/WorkflowNotice.jsx'
 
 const pendingMessages = {
   solve: 'Generating a rescue plan…',
@@ -22,6 +23,7 @@ function operationalResources(city, simulation) {
   return {
     vehicles: (city.data?.rescue_vehicles ?? []).map((vehicle) => ({
       ...vehicle, available: scenario?.available_vehicle_ids.includes(vehicle.id) ?? true,
+      road_node: scenario?.vehicle_road_nodes[vehicle.id] ?? vehicle.road_node,
       victim_ids: [], hospital_id: null,
     })),
     hospitals: (simulation.hospitals ?? []).map((hospital) => ({
@@ -41,7 +43,9 @@ function planningMessage(simulation, connection, state, busy) {
   if (!simulation.scenario) return 'Generate a scenario in Disaster Control to start planning.'
   if (state?.status === 'invalidated') return 'The scenario changed. Generate a new rescue plan for the current revision.'
   if (state?.status === 'accepted') return 'Plan accepted for future routing. Operational capacity and vehicle state are unchanged.'
-  if (state?.status === 'proposed') return 'Review the proposed assignments before accepting the plan for routing.'
+  if (state?.status === 'proposed') return state.plan?.assigned_count
+    ? 'Review the proposed assignments before accepting the plan for routing.'
+    : 'No feasible assignments are available. Review road access and resources before replanning.'
   if (state?.reasoning_ready === false) return 'Scenario reasoning will refresh before the next allocation search.'
   return 'Generate a rescue plan for the current scenario.'
 }
@@ -76,6 +80,7 @@ export default function RescueTeamsPage() {
           <ChartNoAxesColumnIncreasing size={16} aria-hidden="true" /> Open CSP Analytics
         </Link>
       </div>
+      <WorkflowNotice />
       <ExecutionPanel execution={execution} route={routing} hospitals={simulation.hospitals ?? []} />
       <Panel title="Resource Allocation" icon={ClipboardList} className="allocation-panel">
         <dl className="allocation-metrics" aria-label="Allocation summary">{metrics.map(([label, value]) =>
@@ -90,7 +95,7 @@ export default function RescueTeamsPage() {
           <button type="button" className="command-button" disabled={!canRun || Boolean(busy)} onClick={() => allocation.compare()}>
             <ChartNoAxesColumnIncreasing size={16} aria-hidden="true" /> Compare Solvers
           </button>
-          <button type="button" className="command-button" disabled={!canRun || !plan || state?.status === 'accepted' || Boolean(busy)}
+          <button type="button" className="command-button" disabled={!canRun || !assignedCount || state?.status === 'accepted' || Boolean(busy)}
             onClick={() => allocation.accept(plan.id)}><ClipboardCheck size={16} aria-hidden="true" /> Accept Plan</button>
           <button type="button" className="command-button" disabled={!canRun || !plan || Boolean(busy)}
             onClick={() => allocation.clear(plan.id)}><Trash2 size={16} aria-hidden="true" /> Clear Plan</button>

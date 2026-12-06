@@ -1,6 +1,7 @@
 import { useOutletContext } from 'react-router'
 import { PageHeader } from '../components/command/DashboardPanels.jsx'
 import EventLog from '../components/command/EventLog.jsx'
+import WorkflowNotice from '../components/command/WorkflowNotice.jsx'
 import { AlgorithmComparison, Intelligence } from '../components/dashboard/Intelligence.jsx'
 import { ExecutiveSummary, Fleet, Hospitals, Priorities, RescueProgress, Situation, WaveHistory } from '../components/dashboard/Operations.jsx'
 import { useDashboard } from '../hooks/useDashboard.js'
@@ -12,6 +13,7 @@ export default function OverviewPage() {
 
   return <div className="command-page operational-dashboard">
     <PageHeader title="System Overview" />
+    <WorkflowNotice />
     {error && <p className="dashboard-notice" role="alert">{error}</p>}
     {!data && !error && <p className="dashboard-notice" role="status">Loading current operations…</p>}
     {data && <>

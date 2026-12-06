@@ -9,6 +9,7 @@ import { ReasoningOverview, ResourceEligibility, VictimQueue } from '../componen
 import SemanticExplorer from '../components/reasoning/SemanticExplorer.jsx'
 import { RouteAnalytics } from '../components/routing/RoutePlanning.jsx'
 import { AgentAnalytics } from '../components/execution/AgentPanels.jsx'
+import WorkflowNotice from '../components/command/WorkflowNotice.jsx'
 import { requestReasoning } from '../services/api.js'
 
 const allocationTab = 'CSP & Allocation'
@@ -73,6 +74,7 @@ export default function AnalyticsPage() {
             onClick={replay}><StepForward size={16} /> Step-by-Step Reasoning</button>
         </div>}
       </div>
+      <WorkflowNotice />
       {reasoningTab && <p role="status" className="reason-status" data-complete={complete}><Activity size={15} />{message}
         {simulation.ready && !id && <Link to="/disaster-control">Open Disaster Control</Link>}
       </p>}
