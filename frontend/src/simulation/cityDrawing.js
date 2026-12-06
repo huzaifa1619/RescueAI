@@ -456,11 +456,12 @@ export function drawCity(world, city) {
     findEntity(type, id) {
       return type === 'victim' ? effects.findVictim(id) : labeled.find((item) => item.type === type && item.value.id === id)
     },
-    moveVehicles(agents, elapsed, smooth) {
+    moveVehicles(agents, now, smooth, movementWindow) {
       for (const item of cars) {
         const agent = agents?.get(item.value.id)
         const place = agent?.position ?? item.value.location
-        const ratio = agent?.remaining_ms ? Math.min(1, Math.min(elapsed, 240) / agent.remaining_ms) : 0
+        const elapsed = smooth && agent ? Math.min(now - agent.sampledAt, movementWindow) : 0
+        const ratio = agent?.remaining_ms ? Math.min(1, elapsed / agent.remaining_ms) : 0
         const location = ratio ? {
           x: place.x + (agent.destination.x - place.x) * ratio,
           y: place.y + (agent.destination.y - place.y) * ratio,

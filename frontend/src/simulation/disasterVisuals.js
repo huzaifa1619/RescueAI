@@ -186,10 +186,14 @@ function zoneBoundary(g, zone, color) {
   for (let i = 0; i + 1 < points.length; i += 2) line(g, points.slice(i, i + 2), color, 0.9, 0.46)
 }
 
+const VICTIM_RADIUS = 7.5
+const VICTIM_STROKE = 1.65
+const VICTIM_SCALE = 1.5
+
 function victimMarker(item) {
   const color = colorBySeverity[item.severity]
   const shape = new Graphics()
-  shape.circle(0, 0, 7.5).fill(0x112538).stroke({ color, width: 1.65 })
+  shape.circle(0, 0, VICTIM_RADIUS).fill(0x112538).stroke({ color, width: VICTIM_STROKE })
   shape.circle(0, -2.6, 1.55).fill(color)
   line(shape, [{ x: -3.4, y: -0.15 }, { x: 0, y: 0.7 }, { x: 3.4, y: -0.15 }], color, 1.3)
   line(shape, [{ x: -2.2, y: 4.6 }, { x: 0, y: 1 }, { x: 2.2, y: 4.6 }], color, 1.4)
@@ -204,7 +208,7 @@ function victimMarker(item) {
   const priority = new Graphics()
   const allocation = new Graphics()
   marker.addChild(priority, shape, label, allocation)
-  return { marker, priority, allocation, base: project(item.location), type: 'victim', value: item, anchor: null, radius: 7.5 }
+  return { marker, priority, allocation, base: project(item.location), type: 'victim', value: item, anchor: null }
 }
 
 const priorityColors = { P1: 0xff5367, P2: 0xff924d, P3: 0xffd063, P4: 0x74e0ba }
@@ -251,22 +255,27 @@ export function createDisasterVisuals({ terrain, damage, markers, city, roads, i
     const occupied = protectedPoints.map((point) => ({
       x: point.x * scale, y: point.y * scale, halfWidth: 14, halfHeight: 10,
     }))
+    // Leave room for the ID label, priority ring and allocation badge as well as the icon.
+    const halfWidth = 15 * VICTIM_SCALE
+    const halfHeight = 17 * VICTIM_SCALE
+    const labelOffset = 2 * VICTIM_SCALE
     for (const item of victims) {
-      const center = { x: item.base.x, y: item.base.y - 9 / scale }
+      const center = { x: item.base.x, y: item.base.y - 9 * VICTIM_SCALE / scale }
       let chosen = center
       let available = false
       for (let step = 0; step < 41 && !available; step += 1) {
         const angle = (step - 1) * Math.PI / 5
-        const radius = step === 0 ? 0 : (1 + Math.floor((step - 1) / 10)) * 20 / scale
+        const radius = step === 0 ? 0 : (1 + Math.floor((step - 1) / 10)) * 24 / scale
         chosen = { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius }
-        available = occupied.every(({ x, y, halfWidth, halfHeight }) =>
-          Math.abs(x - chosen.x * scale) > halfWidth + 9 || Math.abs(y - (chosen.y * scale + 4)) > halfHeight + 14)
+        available = occupied.every((box) =>
+          Math.abs(box.x - chosen.x * scale) > box.halfWidth + halfWidth ||
+          Math.abs(box.y - (chosen.y * scale + labelOffset)) > box.halfHeight + halfHeight)
       }
-      occupied.push({ x: chosen.x * scale, y: chosen.y * scale + 4, halfWidth: 9, halfHeight: 13 })
+      occupied.push({ x: chosen.x * scale, y: chosen.y * scale + labelOffset, halfWidth, halfHeight })
       item.anchor = chosen
-      item.radius = 8 / scale
+      item.radius = (VICTIM_RADIUS + VICTIM_STROKE / 2) * VICTIM_SCALE / scale
       item.marker.position.set(chosen.x, chosen.y)
-      item.marker.scale.set(1 / scale)
+      item.marker.scale.set(VICTIM_SCALE / scale)
       line(markerLinks, [item.base, chosen], colorBySeverity[item.value.severity], 0.9 / scale, 0.61)
     }
   }

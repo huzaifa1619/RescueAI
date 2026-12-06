@@ -253,3 +253,13 @@ The project owner confirmed that all 16 manual acceptance checks passed on Decem
 - The final default launcher ports are 8000 and 5175. A default launch verified browser connectivity and restart while a separate process occupied the former frontend port 5173.
 - The final automated clean-copy launcher check ran from outside the project directory on alternative ports 8002 and 5176. It verified FastAPI health, browser access to initialization, the dashboard and city, CORS, occupied-port and duplicate-launch refusal, missing virtual environment reporting, and restart after stopping the test-owned processes. An initial initialization-page wait timed out; the isolated rerun passed without an application change.
 - Removed the unused NumPy, Framer Motion, and Recharts dependencies. Updated setup and workflow instructions, and added a reproducible presentation script. [Demonstration guide](DEMO_GUIDE.md)
+
+## Post-completion refinements
+
+The project owner manually tested and approved both refinements on December 6, 2026 and authorized their GitHub publication. The approved v0.1.0 baseline is `f9d9c1a`.
+
+- Victim markers, including labels and overlays, render at 150% of their previous dimensions. The body diameter is about 25 CSS pixels, including the outline. Hit testing follows the larger outline, and spacing accounts for the label and badges.
+- Rescue playback offers 0.25×, 0.5×, 1× (default), 2×, and 4×. All running speeds use the same fixed simulation tick. Paused manual steps still advance half a simulated second per action.
+- All 100 backend tests passed, including the 98 existing tests and two new regressions for fractional timing and outcome parity. Frontend lint and production build passed.
+- Headless Chrome at 1366×768 and 1440×960 verified marker size, selection and inspection at default zoom and in fullscreen at 125%, both slow speeds, live speed changes, pause, step, resume, road closure and replanning, pickup, removal, and reset. Separate live runs of the same seed 712 two-victim mission at 0.25× and 0.5× used identical routes and both admitted two victims at H01 with equal remaining hospital capacity. Verification screenshots are kept locally under `.verification/`.
+- The Module 09 browser regression passed. The earthquake and flood still admitted all 12 victims each. The capacity-limited fire admitted two and left ten waiting.

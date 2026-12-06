@@ -14,6 +14,7 @@ CATEGORY = "Rescue Execution"
 MOVEMENT_RATE = 40
 TICK_SECONDS = 0.1
 STEP_SECONDS = 0.5
+QUARTERS_PER_TICK = 4
 ACTIVE = ("running", "paused", "blocked")
 
 
@@ -35,6 +36,7 @@ class ExecutionService:
         self.wave = 0
         self.cumulative_completed = 0
         self.elapsed_ticks = 0
+        self.pending_quarters = 0
         self.wave_start_tick = 0
         self.wave_history: list[WaveSummary] = []
         self.admission_timeline: list[AdmissionPoint] = []
@@ -144,6 +146,7 @@ class ExecutionService:
         self.agents = agents
         self.wave += 1
         self.wave_start_tick = self.elapsed_ticks
+        self.pending_quarters = 0
         self.status = "running"
         self.message = None
         self.plan_id = plan.id
@@ -188,8 +191,15 @@ class ExecutionService:
 
     def tick(self):
         with self.store.lock:
-            if self.status in ("running", "blocked"):
-                self.advance(TICK_SECONDS * self.speed)
+            if self.status not in ("running", "blocked"):
+                return
+            # Playback controls how often a fixed simulation tick runs, including at fractional speeds.
+            credit = self.pending_quarters + int(self.speed * QUARTERS_PER_TICK)
+            ticks, self.pending_quarters = divmod(credit, QUARTERS_PER_TICK)
+            for _ in range(ticks):
+                self.advance(TICK_SECONDS)
+                if self.status not in ("running", "blocked"):
+                    break
 
     def reset(self, *, confirmed):
         if not confirmed:

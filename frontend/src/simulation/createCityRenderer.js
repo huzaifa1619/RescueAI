@@ -82,13 +82,18 @@ export async function createCityRenderer({
     updateEffects()
   }
 
+  function movementWindow() {
+    // A slow playback tick can span more than one status poll.
+    return executionState?.speed < 1 ? 100 / executionState.speed + 180 : 240
+  }
+
   function hasMovingAgents(now) {
-    return executionState?.status === 'running' && now - receivedAt < 240 &&
+    return executionState?.status === 'running' && now - receivedAt < movementWindow() &&
       executionState.agents.some((agent) => agent.remaining_ms > 0)
   }
 
   function drawAgents(now, smooth) {
-    scene.moveVehicles(agents, smooth ? now - receivedAt : 0, smooth)
+    scene.moveVehicles(agents, now, smooth, movementWindow())
     if (active?.type === 'vehicle' || hovered?.type === 'vehicle') scene.highlight(active, hovered)
   }
 
@@ -287,9 +292,19 @@ export async function createCityRenderer({
         scene.setRoutes(routes)
       }
       if (executionChanged) {
-        executionState = execution
-        agents = execution ? new Map(execution.agents.map((agent) => [agent.id, agent])) : null
         receivedAt = performance.now()
+        const sameSlowSpeed = execution?.speed < 1 && execution.speed === executionState?.speed
+        agents = execution ? new Map(execution.agents.map((agent) => {
+          const previous = agents?.get(agent.id)
+          const sameSegment = sameSlowSpeed && agent.road_id === previous?.road_id &&
+            agent.remaining_ms > 0 && previous.remaining_ms > 0
+          // Preserve the motion clock when a slow tick returns the same position again.
+          const sampledAt = sameSegment
+            ? Math.min(receivedAt, previous.sampledAt + Math.max(0, previous.remaining_ms - agent.remaining_ms))
+            : receivedAt
+          return [agent.id, { ...agent, sampledAt }]
+        })) : null
+        executionState = execution
         drawAgents(receivedAt, execution?.status === 'running' && !reducedMotion && !motion.matches)
       }
       reduceMotion = reducedMotion

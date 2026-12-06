@@ -134,7 +134,7 @@ Module 07 validates and consumes the current accepted route plan at dispatch. Ro
 
 Each assigned ambulance runs a goal-based finite-state machine in `agents/rescue.py`. Dispatch binds the accepted stops and legs. The agent perceives its road position, next stop, road closures, free seats, and hospital availability. It moves to the current stop, verifies a pickup or admission, and transitions to its next leg, completion, or a safe wait. Unassigned ambulances remain on standby. The execution API retains recent decisions and reasons for AI Analytics and records operational milestones in the filterable Rescue Execution log.
 
-The application lifespan runs one 100 ms backend tick. A paused wave advances only when stepped, by half a simulated second per step. Running speed supports 1×, 2×, and 4× at a nominal 40 city units per simulated second. All operational mutations share the scenario lock. Pickup changes a waiting victim to onboard. Hospital transport marks passengers as transporting. Admission atomically verifies eligibility and remaining beds, consumes one bed per admitted passenger, and makes the ambulance available at that hospital's road-access node. Progress counts admissions.
+The application lifespan runs one 100 ms backend heartbeat. Playback at 0.25×, 0.5×, 1× (default), 2×, or 4× varies how often fixed 100 ms simulation ticks run. Simulated movement remains at a nominal 40 city units per simulated second. A paused wave advances only when stepped, by half a simulated second per step. All operational mutations share the scenario lock. Pickup changes a waiting victim to onboard. Hospital transport marks passengers as transporting. Admission atomically verifies eligibility and remaining beds, consumes one bed per admitted passenger, and makes the ambulance available at that hospital's road-access node. Progress counts admissions.
 
 Starting requires waiting victims, a current accepted allocation, and a current accepted route. Dispatch records the handoff and retires the planning records as current proposals. The active wave retains its mission copy and blocks competing planning and destructive environment edits while running or paused. Roads can still be edited. An ambulance already on a newly affected road segment clears that segment to its far node before reevaluating its remaining route. It enters only open segments. Replanning uses the selected search algorithm and keeps the original hospital and remaining pickup order. An unreachable or ineligible destination causes a wait with passengers retained. Agents retry when relevant road access or hospital eligibility changes. Execution reports current-wave and incident-wide completed missions separately.
 
@@ -145,7 +145,7 @@ The first wave starts at the ambulances' road-access nodes. Later waves start at
 | `GET /api/ai/execution` | Wave, scenario revision, road positions, onboard and admitted victims, and operational counts |
 | `POST /api/ai/execution/start` | Dispatch using `scenario_id`, `revision`, and `route_plan_id` |
 | `POST /api/ai/execution/pause`, `/resume`, and `/step` | Control live progression or advance one paused step |
-| `POST /api/ai/execution/speed` | Set `speed` to 1, 2, or 4 |
+| `POST /api/ai/execution/speed` | Set `speed` to 0.25, 0.5, 1, 2, or 4 |
 | `POST /api/ai/execution/reset` | Restore the pre-execution scenario with `confirmed: true` |
 | `POST /api/ai/execution/next-wave` | Refresh inference and propose a CSP allocation using remaining waiting victims and actual resources |
 

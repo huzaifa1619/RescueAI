@@ -8,7 +8,7 @@ from app.models.routing import Stop
 
 AgentStatus = Literal["standby", "dispatched", "moving_to_victim", "picking_up", "transporting", "admitting", "completed", "blocked"]
 WaveStatus = Literal["idle", "running", "paused", "blocked", "completed", "next_wave", "exhausted"]
-Speed = Literal[1, 2, 4]
+Speed = Literal[0.25, 0.5, 1, 2, 4]
 
 
 class StartRequest(ReasonRequest):

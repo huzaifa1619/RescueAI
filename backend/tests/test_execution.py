@@ -63,6 +63,10 @@ async def test_execution_api_requires_a_current_accepted_route_and_allocation():
         for phase in ("running", "paused"):
             if phase == "paused":
                 assert (await client.post("/api/ai/execution/pause")).json()["status"] == phase
+            for speed in (0.25, 0.5):
+                response = await client.post("/api/ai/execution/speed", json={"speed": speed})
+                assert response.status_code == 200
+                assert (response.json()["status"], response.json()["speed"]) == (phase, speed)
             current = app.scenarios.read()
             planning = dict(scenario_id=current.scenario.id, revision=current.revision, allocation_id="consumed")
             for path in ("allocation/solve", "routing/solve"):
@@ -129,6 +133,58 @@ def test_pause_step_resume_and_speed_change_control_authoritative_positions():
     assert app.execution.resume().status == "running"
     app.execution.tick()
     assert app.execution.current().agents[0].position != stepped.agents[0].position
+
+
+def test_fractional_playback_carries_time_across_speed_changes_and_steps_once_while_paused():
+    app = create_app().state
+    propose(app, victims=2, vehicles=1)
+    spec, _ = accept_plan(app)
+    assert app.execution.start(spec).speed == 1
+
+    app.execution.set_speed(0.25)
+    app.execution.tick()
+    app.execution.set_speed(0.5)
+    app.execution.tick()
+    assert app.execution.elapsed_ticks == 0
+
+    app.execution.pause()
+    app.execution.tick()
+    assert app.execution.elapsed_ticks == 0
+    assert app.execution.step().status == "paused"
+    assert app.execution.elapsed_ticks == 5
+    app.execution.set_speed(0.25)
+    app.execution.resume()
+    app.execution.tick()
+    assert app.execution.elapsed_ticks == 6
+    app.execution.set_speed(4)
+    app.execution.tick()
+    assert app.execution.elapsed_ticks == 10
+
+    assert app.execution.reset(confirmed=True).status == "idle"
+    assert app.execution.elapsed_ticks == app.execution.pending_quarters == 0
+
+
+def test_rescue_outcomes_and_replanning_match_at_every_playback_speed():
+    def run(speed):
+        app = create_app().state
+        propose(app, victims=2, vehicles=1)
+        spec, _ = accept_plan(app)
+        app.execution.set_speed(speed)
+        app.execution.start(spec)
+        moving = until(app, lambda _: app.execution.elapsed_ticks >= 4).agents[0]
+        assert app.execution.elapsed_ticks == 4 and moving.road_id and moving.remaining_ms > 0
+        app.scenarios.change_road(moving.road_id, True)
+        finished = until(app, lambda frame: frame.status == "completed")
+        assert finished.rescued == 2 and finished.agents[0].completed_road_ids.count(moving.road_id) == 1
+        assert any("replanning succeeded" in event.message for event in app.scenarios.read().events)
+        scenario = app.scenarios.read().scenario
+        victims = tuple(victim.model_dump(exclude={"created_at"}) for victim in scenario.victims)
+        return (victims, scenario.hospitals, finished.agents,
+                app.execution.admission_timeline, app.execution.wave_history)
+
+    baseline = run(1)
+    for speed in (0.25, 0.5, 2, 4):
+        assert run(speed) == baseline
 
 
 def test_road_closure_mid_segment_clears_one_edge_then_replans():

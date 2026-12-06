@@ -72,7 +72,7 @@ function SimulationToolbar({ live, fullscreen, onFullscreen, ready, controller, 
       {live && <label className="icon-button rescue-speed"><Gauge size={16} aria-hidden="true" />
         <select aria-label="Rescue speed" value={state?.speed ?? 1} disabled={!state || Boolean(execution.busy)}
           onChange={(event) => execution.speed(Number(event.target.value))}>
-          {[1, 2, 4].map((speed) => <option value={speed} key={speed}>{speed}×</option>)}
+          {[0.25, 0.5, 1, 2, 4].map((speed) => <option value={speed} key={speed}>{speed}×</option>)}
         </select>
       </label>}
       {cameraControls.map(({ label, icon: Icon, action }) => (
